@@ -48,6 +48,11 @@
 @keyframes mvspin{to{transform:rotate(360deg)}}
 :root .dock .mvdisc .art.npcover,:root[data-skin] .dock .mvdisc .art.npcover{position:absolute!important;left:50%;top:50%;width:46%!important;height:46%!important;margin:0;transform:translate(-50%,-50%);border-radius:50%!important;box-shadow:0 0 0 2px rgb(0 0 0/.5),0 0 0 3px rgb(255 255 255/.08)!important;overflow:hidden}
 :root .dock .mvdisc .art.npcover img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+/* with a real cover, the whole record is the picture (a picture disc) — and it spins with the record */
+:root .dock .mvdisc:has(.npcover img) .art.npcover,:root[data-skin] .dock .mvdisc:has(.npcover img) .art.npcover{width:100%!important;height:100%!important;box-shadow:none!important}
+.mvdisc:has(.npcover img):before{content:"";position:absolute;inset:0;border-radius:50%;z-index:2;pointer-events:none;
+  background:radial-gradient(circle,transparent 0 13%,rgb(0 0 0/.35) 13.4%,rgb(0 0 0/.12) 15%,transparent 16.5%),repeating-radial-gradient(circle,transparent 0 2.2px,rgb(0 0 0/.09) 2.2px 3.2px),radial-gradient(circle,transparent 55%,rgb(0 0 0/.28) 100%)}
+.mvdisc:after{z-index:3}
 :root[data-skin] .dock .mvdisc .art.npcover b,:root .dock .mvdisc .art.npcover b{font-size:calc(var(--d) * .16)!important}
 .mvdisc:after{content:"";position:absolute;left:50%;top:50%;width:3.2%;height:3.2%;transform:translate(-50%,-50%);border-radius:50%;background:var(--bg);box-shadow:0 0 0 1px rgb(255 255 255/.15)}
 /* light on the vinyl stays still while the record turns */
@@ -312,9 +317,11 @@ window.mvListen = v => {
     if (!bmp || !key) return; const c = Object.assign(document.createElement('canvas'), {width: 1200, height: 1200}), f = 1.2, m = S.min * S.z * f;
     c.getContext('2d').drawImage(bmp, S.x * f, S.y * f, bmp.width * m, bmp.height * m);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); dlg.close();
-    await g('setArt')?.({song: key}, blob); refresh();
+    await g('setArt')?.({song: key}, blob);
   }
-  function refresh(){ setTimeout(() => { try { const m = $('mvmini'); if (m) { m.dataset.k = ''; } window.__mvMiniReset?.(); } catch (_) {} }, 300); }
+  function refresh(){ setTimeout(() => { try { window.mvNpRefresh?.(); g('fillArt')?.(); window.__mvMiniReset?.(); } catch (_) {} }, 200); }
+  // any new cover (from here, the Artwork menu or a drop on the list) shows on the big record straight away
+  const hook = setInterval(() => { const f = g('setArt'); if (typeof f !== 'function' || f.mvWrapped) return; clearInterval(hook); const w = async (...a) => { const r = await f(...a); refresh(); return r; }; w.mvWrapped = true; window.setArt = w; }, 500);
   window.mvCoverArt = (k, file) => {
     key = k || g('nowKey'); if (!key) return; if (!dlg) build();
     bmp = null; img.removeAttribute('src'); img.style.transform = ''; $('mvcempty').hidden = false; dlg.querySelector('[data-x=save]').disabled = true;
