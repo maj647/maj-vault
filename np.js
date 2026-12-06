@@ -53,6 +53,8 @@
 .mvdisc:has(.npcover img):before{content:"";position:absolute;inset:0;border-radius:50%;z-index:2;pointer-events:none;
   background:radial-gradient(circle,transparent 0 13%,rgb(0 0 0/.35) 13.4%,rgb(0 0 0/.12) 15%,transparent 16.5%),repeating-radial-gradient(circle,transparent 0 2.2px,rgb(0 0 0/.09) 2.2px 3.2px),radial-gradient(circle,transparent 55%,rgb(0 0 0/.28) 100%)}
 .mvdisc:after{z-index:3}
+/* a photo spinning fast is a lot to look at: picture records turn slowly */
+.mvdisc:has(.npcover img),.art.mvrec:has(img){animation-duration:8s!important}
 :root[data-skin] .dock .mvdisc .art.npcover b,:root .dock .mvdisc .art.npcover b{font-size:calc(var(--d) * .16)!important}
 .mvdisc:after{content:"";position:absolute;left:50%;top:50%;width:3.2%;height:3.2%;transform:translate(-50%,-50%);border-radius:50%;background:var(--bg);box-shadow:0 0 0 1px rgb(255 255 255/.15)}
 /* light on the vinyl stays still while the record turns */
@@ -125,7 +127,7 @@ body.mvplaying .art.mvrec{animation-play-state:running}
     clearTimeout(S.idle); S.idle = setTimeout(() => { S.w = 0; }, 45);
   }
   function finish(S){
-    clearTimeout(S.idle); S.el.classList.remove('mvgrab'); S.el.style.transform = ''; S.el.style.animationDelay = `-${(((S.rot % 360) + 360) % 360) / 360 * 2.4}s`;
+    clearTimeout(S.idle); S.el.classList.remove('mvgrab'); S.el.style.transform = ''; S.el.style.animationDelay = `-${(((S.rot % 360) + 360) % 360) / 360 * (parseFloat(getComputedStyle(S.el).animationDuration) || 2.4)}s`;
     if (!S.live) return false;
     block = Date.now();
     SX.stop(); const at = S.pos; if (isFinite(at)) S.a.currentTime = Math.max(0, Math.min((S.a.duration || 1e9) - 0.05, at));
