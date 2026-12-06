@@ -1,0 +1,28 @@
+/* Maj Vault / Maj Clients: a calmer screen. Hides cards, badges and lines that repeat what's already shown elsewhere.
+   Copyright (c) 2026 Adil Majarali. All rights reserved. */
+(() => {
+  'use strict';
+  const s = document.createElement('style'); s.textContent = `
+/* the "connected and empty" card, the stats/activity card and the lyrics-index line (Flagged / Needs work live in the filters and search) */
+#banner .banner,#stats,#lyrstat{display:none!important}
+/* import lives in the search/command list now ("Import Gmail-only songs") */
+#impbtn{display:none!important}
+/* song rows: no Gmail envelope, no "not bounced yet" (that's the filter chip) */
+.song .head .badges .srci,.song .head .t .b.g{display:none!important}
+/* versions: no "Gmail" badge, no "latest" (it's the last one), no "plays on tap" (the star says it) */
+.vmeta .b.g,.vmeta .b.v,.vmeta .b.mainb{display:none!important}
+/* an open song already shows its cover as the big record: drop the small duplicate in the name row */
+.song .head[aria-expanded="true"] .art.row{display:none!important}
+/* empty / unknown counts on the song tabs */
+.stab .n.mvnone{display:none}
+/* the background-work line only on the computer */
+@media (max-width:640px){.bgsum{display:none!important}}
+.mv-merged{font-size:11px;padding:3px 9px}`;
+  document.head.append(s);
+  const clean = () => {
+    for (const n of document.querySelectorAll('.stab .n')) n.classList.toggle('mvnone', !/[1-9]/.test(n.textContent));
+    for (const b of document.querySelectorAll('.vmeta .b')) if (/ · (MP3|WAV|M4A|AIFF?|FLAC)$/i.test(b.textContent)) b.textContent = b.textContent.replace(/ · (MP3|WAV|M4A|AIFF?|FLAC)$/i, '');
+    for (const b of document.querySelectorAll('.mv-merged')) if (!b.dataset.t) { b.dataset.t = 1; b.textContent = 'Split names'; }
+  };
+  new MutationObserver(() => { clearTimeout(clean.t); clean.t = setTimeout(clean, 60); }).observe(document.documentElement, {childList: true, subtree: true});
+})();

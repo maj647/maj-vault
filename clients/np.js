@@ -198,7 +198,7 @@ if((this.k+=l.length)>2048){this.k=0;this.port.postMessage({pos:this.p/(this.rat
   }
 
   /* ---------- a small record on the player bar at the bottom ---------- */
-  let miniKey = '';
+  let miniKey = ''; window.__mvMiniReset = () => { miniKey = ''; mini(); };
   async function mini(){
     const k = g('nowKey'), s = k && g('songs')?.get(k), box = $('mvmini'); if (!box) return;
     box.hidden = !s; if (!s || miniKey === k) return; miniKey = k;
@@ -242,3 +242,95 @@ window.mvListen = v => {
     return new URL(/\/clients\//.test(location.pathname) ? '../listen/' : 'listen/', location.href).href + '#' + p.toString();
   } catch (_) { return null; }
 };
+/* cover art: tap the camera on the record to put your own picture on it — pick a photo, drag and zoom to frame it, save */
+(() => {
+  'use strict';
+  const g = n => { try { return (0, eval)(n); } catch (_) { return undefined; } };
+  const $ = id => document.getElementById(id);
+  const css = document.createElement('style'); css.textContent = `
+.mvcam{position:absolute;right:6%;bottom:6%;width:44px;height:44px;border-radius:50%;border:1px solid rgb(255 255 255/.18);background:rgb(15 15 20/.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;display:grid;place-items:center;cursor:pointer;z-index:3;box-shadow:0 8px 20px -8px #000;transition:transform .15s}
+.mvcam:hover{transform:scale(1.08)}
+.mvdwrap.mvdrop .mvdisc{outline:3px dashed var(--accent);outline-offset:6px}
+#mvcrop{border:0;padding:0;background:var(--bg);color:var(--fg);width:min(440px,100vw);max-width:100vw;max-height:100dvh;border-radius:22px;overflow:hidden}
+#mvcrop::backdrop{background:rgb(0 0 0/.6);backdrop-filter:blur(4px)}
+@media (max-width:520px){#mvcrop{border-radius:22px 22px 0 0;margin-bottom:0}}
+#mvcrop .hd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px;font:600 16px var(--body)}
+#mvcrop .hd button{all:unset;cursor:pointer;color:var(--muted);font-size:22px;padding:0 6px}
+#mvcrop .box{position:relative;width:calc(100% - 32px);aspect-ratio:1;margin:8px 16px;border-radius:14px;overflow:hidden;background:#0b0b0e;touch-action:none;cursor:grab}
+#mvcrop .box img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#mvcrop .box .ring{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 0 69.5%,rgb(0 0 0/.35) 70%);}
+#mvcrop .box .ring:after{content:"";position:absolute;inset:0;border-radius:50%;border:1px dashed rgb(255 255 255/.35)}
+#mvcrop .empty[hidden]{display:none}#mvcrop .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);font:500 14px var(--body);padding:20px;cursor:pointer}
+#mvcrop .ctl{display:flex;align-items:center;gap:10px;padding:6px 16px}
+#mvcrop input[type=range]{flex:1;accent-color:var(--accent)}
+#mvcrop .row{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 16px}
+#mvcrop .row button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:10px 14px;font:600 13.5px var(--body);cursor:pointer}
+#mvcrop .row .p{background:var(--accent);border-color:var(--accent);color:var(--accent-fg,#fff);margin-left:auto}
+#mvcrop .row button:disabled{opacity:.45}
+#mvcrop small{display:block;color:var(--muted);padding:0 16px;font-size:12px}`;
+  document.head.append(css);
+  const CAM = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+
+  let dlg, img, bmp = null, S = {x: 0, y: 0, z: 1, min: 1}, key = null;
+  function build(){
+    dlg = document.createElement('dialog'); dlg.id = 'mvcrop'; dlg.setAttribute('aria-label', 'Cover art');
+    dlg.innerHTML = `<div class="hd"><span>Cover art</span><button type="button" data-x="close" aria-label="Close">×</button></div>
+      <div class="box" id="mvcbox"><img id="mvcimg" alt=""><div class="ring" aria-hidden="true"></div><div class="empty" id="mvcempty">Tap to choose a photo<br>or drop one here</div></div>
+      <small>Drag to move · pinch, scroll or slide to zoom. The circle is what shows on the record.</small>
+      <div class="ctl"><span aria-hidden="true">−</span><input type="range" id="mvcz" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span aria-hidden="true">+</span></div>
+      <div class="row"><button type="button" data-x="pick">Choose photo</button><button type="button" data-x="make">Make one</button><button type="button" data-x="rm">Remove</button><button type="button" class="p" data-x="save" disabled>Save</button></div>
+      <input type="file" id="mvcfile" accept="image/*" hidden>`;
+    document.body.append(dlg); img = $('mvcimg');
+    dlg.addEventListener('click', e => { const x = e.target.closest('[data-x]')?.dataset.x; if (e.target.closest('#mvcempty')) return $('mvcfile').click();
+      if (x === 'close') dlg.close(); if (x === 'pick') $('mvcfile').click(); if (x === 'save') save(); if (x === 'make') { dlg.close(); g('openCover')?.({song: key}); }
+      if (x === 'rm') { dlg.close(); g('writeNote')?.(key, {art: ''}); g('draw')?.(); refresh(); } });
+    $('mvcfile').onchange = () => { const f = $('mvcfile').files[0]; $('mvcfile').value = ''; f && load(f); };
+    $('mvcz').oninput = e => zoom(+e.target.value);
+    const box = $('mvcbox'); let pts = new Map(), last = null, pinch = 0;
+    box.addEventListener('pointerdown', e => { if (!bmp) return; box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; });
+    box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(S.z * d / pinch); pinch = d; return; }
+      const sc = box.clientWidth / 1000; S.x += (e.clientX - last[0]) / sc; S.y += (e.clientY - last[1]) / sc; last = [e.clientX, e.clientY]; clamp(); paint(); });
+    const up = e => { pts.delete(e.pointerId); pinch = 0; if (pts.size === 1) last = [...pts.values()][0]; };
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    box.addEventListener('wheel', e => { if (!bmp) return; e.preventDefault(); zoom(S.z * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); }, {passive: false});
+    box.addEventListener('dragover', e => e.preventDefault());
+    box.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].find(f => /^image\//.test(f.type)); f && load(f); });
+  }
+  // work in a 1000×1000 frame; the photo always covers it
+  function clamp(){ const w = bmp.width * S.min * S.z, h = bmp.height * S.min * S.z; S.x = Math.min(0, Math.max(1000 - w, S.x)); S.y = Math.min(0, Math.max(1000 - h, S.y)); }
+  function zoom(z){ if (!bmp) return; z = Math.max(1, Math.min(4, z)); const c = 500, k = z / S.z; S.x = c - (c - S.x) * k; S.y = c - (c - S.y) * k; S.z = z; $('mvcz').value = z; clamp(); paint(); }
+  function paint(){ const sc = $('mvcbox').clientWidth / 1000, m = S.min * S.z * sc; img.style.width = bmp.width + 'px'; img.style.height = bmp.height + 'px'; img.style.transform = `translate(${S.x * sc}px,${S.y * sc}px) scale(${m})`; }
+  async function load(file){
+    try { bmp = await createImageBitmap(file); } catch (_) { g('toast')?.('That picture couldn’t be opened. Try a JPG or PNG.'); return; }
+    img.src = URL.createObjectURL(file); $('mvcempty').hidden = true;
+    S.min = 1000 / Math.min(bmp.width, bmp.height); S.z = 1; $('mvcz').value = 1;
+    S.x = (1000 - bmp.width * S.min) / 2; S.y = (1000 - bmp.height * S.min) / 2; paint();
+    dlg.querySelector('[data-x=save]').disabled = false;
+  }
+  async function save(){
+    if (!bmp || !key) return; const c = Object.assign(document.createElement('canvas'), {width: 1200, height: 1200}), f = 1.2, m = S.min * S.z * f;
+    c.getContext('2d').drawImage(bmp, S.x * f, S.y * f, bmp.width * m, bmp.height * m);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); dlg.close();
+    await g('setArt')?.({song: key}, blob); refresh();
+  }
+  function refresh(){ setTimeout(() => { try { const m = $('mvmini'); if (m) { m.dataset.k = ''; } window.__mvMiniReset?.(); } catch (_) {} }, 300); }
+  window.mvCoverArt = (k, file) => {
+    key = k || g('nowKey'); if (!key) return; if (!dlg) build();
+    bmp = null; img.removeAttribute('src'); img.style.transform = ''; $('mvcempty').hidden = false; dlg.querySelector('[data-x=save]').disabled = true;
+    const s = g('songs')?.get(key); dlg.querySelector('.hd span').textContent = 'Cover art' + (s ? ' · ' + (s.plate || s.title) : '');
+    dlg.querySelector('[data-x=rm]').hidden = !(g('noteOf')?.(key) || {}).art;
+    dlg.showModal(); if (file) load(file);
+  };
+  // a camera button on the big record, and drop a picture straight on it
+  function addCam(){
+    const w = document.querySelector('#npart .mvdwrap'); if (!w || w.querySelector('.mvcam')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mvcam'; b.innerHTML = CAM; b.title = 'Change cover art'; b.setAttribute('aria-label', 'Change cover art');
+    b.addEventListener('pointerdown', e => e.stopPropagation(), true); b.onclick = e => { e.stopPropagation(); window.mvCoverArt(); };
+    w.append(b);
+    w.addEventListener('dragover', e => { if ([...e.dataTransfer.items].some(i => i.type.startsWith('image/'))) { e.preventDefault(); w.classList.add('mvdrop'); } });
+    w.addEventListener('dragleave', () => w.classList.remove('mvdrop'));
+    w.addEventListener('drop', e => { const f = [...e.dataTransfer.files].find(f => /^image\//.test(f.type)); w.classList.remove('mvdrop'); if (f) { e.preventDefault(); e.stopPropagation(); window.mvCoverArt(null, f); } });
+  }
+  new MutationObserver(() => { clearTimeout(addCam.t); addCam.t = setTimeout(addCam, 80); }).observe(document.documentElement, {childList: true, subtree: true});
+})();

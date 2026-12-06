@@ -71,7 +71,7 @@
   // a small "Split" chip on songs that were folded together, in case one shouldn't be
   const css = document.createElement('style'); css.textContent = '.mv-merged{border:1px dashed var(--line);background:none;color:var(--muted);border-radius:999px;padding:4px 10px;font:500 12px var(--body);cursor:pointer;margin-left:6px}.mv-merged:hover{color:var(--fg);border-color:var(--accent)}'; document.head.append(css);
   const add = () => { for (const o of document.querySelectorAll('.org2[data-org]')) { if (o.querySelector('.mv-merged')) continue; const k = o.dataset.org, n = (window.mvMergeLog || []).filter(m => m.keep === k); if (!n.length) continue;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'mv-merged'; b.textContent = `Joined ${n.length + 1} names · Split`; b.title = 'Joined because the names match: ' + n.map(m => '“' + m.from + '”').join(', ') + '. Tap to keep them as separate songs.';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mv-merged'; b.textContent = `Split names`; b.title = 'Joined because the names match: ' + n.map(m => '“' + m.from + '”').join(', ') + '. Tap to keep them as separate songs.';
     b.onclick = e => { e.stopPropagation(); if (!confirm(`Keep these as separate songs?\n\n${n.map(m => '• ' + m.from).join('\n')}`)) return; window.mvUnmerge(k); location.reload(); };
     const slot = o.querySelector('.o2chips, .o2mid') || o; slot.append(b); } };
   new MutationObserver(() => { clearTimeout(add.t); add.t = setTimeout(add, 150); }).observe(document.documentElement, {childList: true, subtree: true});
