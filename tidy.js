@@ -17,7 +17,8 @@
 .stab .n.mvnone{display:none}
 /* the background-work line only on the computer */
 @media (max-width:640px){.bgsum{display:none!important}}
-.mv-merged{font-size:11px;padding:3px 9px}`;
+.mv-merged{font-size:11px;padding:3px 9px}
+label:has(#paccord){display:none!important}`;
   document.head.append(s);
   const clean = () => {
     for (const n of document.querySelectorAll('.stab .n')) n.classList.toggle('mvnone', !/[1-9]/.test(n.textContent));

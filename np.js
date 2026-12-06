@@ -53,6 +53,10 @@
 .mvdisc:has(.npcover img):before{content:"";position:absolute;inset:0;border-radius:50%;z-index:2;pointer-events:none;
   background:radial-gradient(circle,transparent 0 13%,rgb(0 0 0/.35) 13.4%,rgb(0 0 0/.12) 15%,transparent 16.5%),repeating-radial-gradient(circle,transparent 0 2.2px,rgb(0 0 0/.09) 2.2px 3.2px),radial-gradient(circle,transparent 55%,rgb(0 0 0/.28) 100%)}
 .mvdisc:after{z-index:3}
+/* small records with a photo are picture discs too */
+:root[data-skin] .art.mvrec:has(img) img,:root .art.mvrec:has(img) img{inset:0!important;width:100%!important;height:100%!important;z-index:0}
+.art.mvrec:has(img):before{inset:0;z-index:1;background:radial-gradient(circle,transparent 0 12%,rgb(0 0 0/.35) 12.5%,transparent 16%),repeating-radial-gradient(circle,transparent 0 1.5px,rgb(0 0 0/.1) 1.5px 2.3px),radial-gradient(circle,transparent 55%,rgb(0 0 0/.3) 100%)}
+.art.mvrec:has(img):after{z-index:2}
 /* a photo spinning fast is a lot to look at: picture records turn slowly */
 .mvdisc:has(.npcover img),.art.mvrec:has(img){animation-duration:8s!important}
 :root[data-skin] .dock .mvdisc .art.npcover b,:root .dock .mvdisc .art.npcover b{font-size:calc(var(--d) * .16)!important}
@@ -72,7 +76,7 @@
 .art.mvrec:after{content:"";position:absolute;left:50%;top:50%;width:7%;height:7%;transform:translate(-50%,-50%);border-radius:50%;background:var(--bg);box-shadow:0 0 0 1px rgb(255 255 255/.18)}
 :root[data-skin] .o2art .art.mvrec,:root .o2art .art.mvrec{width:112px!important;height:112px!important;font-size:30px}
 .org2:has(.art.mvrec){align-items:center}
-body.mvplaying .art.mvrec{animation-play-state:running}
+:root[data-skin] body.mvplaying .art.mvrec,:root body.mvplaying .art.mvrec{animation-play-state:running!important}
 .art.mvrec.mvgrab,.mvdisc.mvgrab{animation:none!important;cursor:grabbing}
 .mvdisc{cursor:grab;touch-action:none}
 .art.mvrec,.art.mvrec *{-webkit-user-drag:none;user-select:none}

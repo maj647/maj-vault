@@ -12,13 +12,14 @@
 
   const css = `
 #mvcl{position:absolute;left:0;right:0;bottom:calc(100% + 8px);height:0;pointer-events:none;z-index:4}
-.mvcb{position:absolute;bottom:0;max-width:min(300px,70vw);transform:translateX(-50%);display:flex;gap:7px;align-items:flex-start;
+.mvcb{position:absolute;bottom:0;box-sizing:border-box;white-space:normal;transform:translateX(-50%);display:flex;gap:7px;align-items:flex-start;
   background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:7px 10px 7px 7px;box-shadow:0 10px 30px -12px rgb(0 0 0/.6);
   font:500 13px/1.35 var(--body);color:var(--fg);animation:mvcin .22s cubic-bezier(.2,.9,.3,1.2) both;pointer-events:auto;cursor:pointer}
 .mvcb.out{animation:mvcout .4s ease forwards}
 .mvcb small{display:block;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
-.mvcb .t{overflow-wrap:anywhere}
+.mvcb .t{overflow-wrap:break-word;text-wrap:pretty}
+.mvcb > span:last-child{min-width:0;flex:1}
 .mvav{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--body);color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-2,var(--accent)))}
 @keyframes mvcin{from{opacity:0;transform:translate(-50%,8px) scale(.92)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @keyframes mvcout{to{opacity:0;transform:translate(-50%,-6px)}}
@@ -39,7 +40,22 @@
 #mvcf .n{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dock.np #mvcf{order:2}
 /* the old marker typing row is replaced by the box above */
-.pxrow:has(#pmkt) #pmkt,.pxrow:has(#pmkt) #pmka{display:none}`;
+.pxrow:has(#pmkt) #pmkt,.pxrow:has(#pmkt) #pmka{display:none}
+#mvclist{display:none;margin:4px 0 6px;white-space:normal;min-width:0;max-width:100%}
+.dock.np #mvclist{display:block;order:2}
+@media (min-width:641px){#mvclist{display:block}}
+#mvclist[hidden]{display:none!important}
+#mvclist h4{margin:10px 0 6px;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#mvclist .mvc-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-top:1px solid var(--line);transition:background .25s}
+#mvclist .mvc-row:first-of-type{border-top:0}
+#mvclist .mvc-row.now{background:var(--accent-soft);border-radius:10px}
+#mvclist .mvc-row .mvav{margin-top:1px}
+#mvclist .mvc-row .mvc-text{flex:1;min-width:0;font:500 14px/1.45 var(--body);color:var(--fg);overflow-wrap:break-word}
+#mvclist .mvc-row .mvc-q{display:block;color:var(--muted);font-size:12px;font-style:italic;margin-top:2px}
+#mvclist .mvc-row .mvc-tm{all:unset;cursor:pointer;flex:none;font:600 12px var(--body);font-variant-numeric:tabular-nums;color:var(--accent);padding:2px 7px;border-radius:999px;background:var(--accent-soft)}
+#mvclist .mvc-row .mvc-x{all:unset;cursor:pointer;color:var(--muted);padding:0 4px;font-size:16px;line-height:1;opacity:.6}
+#mvclist .mvc-row .mvc-x:hover{opacity:1}
+#mvclist .mvc-more{all:unset;cursor:pointer;color:var(--muted);font:500 13px var(--body);padding:8px 4px}`;
 
   const marks = () => { const k = g('nowKey'), v = g('nowV'), nn = g('normName'); if (!k || !v) return []; const cur = nn ? nn(v.name) : v.name; return ((g('noteOf')?.(k) || {}).marks || []).filter(m => !m.v || m.v === cur); };
   const initial = m => (m.by || 'M').trim()[0]?.toUpperCase() || 'M';
@@ -52,20 +68,22 @@
     el.innerHTML = `<span class="mvav" aria-hidden="true">${h(initial(m))}</span><span><small>${fmt(m.t)}${m.lt ? ' · “' + h(m.lt.length > 34 ? m.lt.slice(0, 34) + '…' : m.lt) + '”' : ''}</small><span class="t">${h(m.text)}</span></span>`;
     el.onclick = () => { audio.currentTime = m.t; };
     // keep bubbles from sitting on top of each other
-    const n = layer.children.length; el.style.bottom = (n * 46) + 'px';
-    layer.append(el);
-    const bw = bar.clientWidth, ew = el.offsetWidth, x = Math.max(ew / 2 - 4, Math.min(bw - ew / 2 + 4, m.t / d * bw)); el.style.left = x + 'px';
+    // width follows the comment: short ones stay one line, long ones wrap at a comfortable ~32 characters
+    const bw = bar.clientWidth, len = Math.max(String(m.text).length, m.lt ? Math.min(m.lt.length, 34) + 8 : 6), cols = Math.min(32, len + 1);
+    el.style.width = `min(calc(${cols}ch + 52px), ${Math.max(160, bw - 8)}px)`;
+    layer.append(el); restack();
+    const ew = el.offsetWidth, x = Math.max(ew / 2 - 4, Math.min(bw - ew / 2 + 4, m.t / d * bw)); el.style.left = x + 'px';
     shown.set(key, {el, t: setTimeout(() => hide(key), ms)});
     bar.querySelectorAll('#pmks .mk').forEach(b => b.classList.toggle('live', +b.dataset.mt === m.t));
   }
   function hide(key){ const s = shown.get(key); if (!s) return; shown.delete(key); s.el.classList.add('out'); setTimeout(() => { s.el.remove(); restack(); }, 400); bar.querySelectorAll('#pmks .mk.live').forEach(b => b.classList.remove('live')); }
-  const restack = () => [...layer.children].forEach((c, i) => c.style.bottom = (i * 46) + 'px');
+  const restack = () => { let y = 0; for (const c of layer.children) { c.style.bottom = y + 'px'; y += c.offsetHeight + 6; } };
   function clearAll(){ for (const k of [...shown.keys()]) { clearTimeout(shown.get(k).t); shown.get(k).el.remove(); shown.delete(k); } }
 
   function tick(){
     const t = audio.currentTime || 0;
     if (!audio.paused && t >= lastT && t - lastT < 1.5) for (const m of marks()) if (m.t > lastT && m.t <= t + 0.05) bubble(m);
-    paintMarks();
+    paintMarks(); list();
     lastT = t; const n = $('mvcfn'); if (n) n.textContent = 'at ' + fmt(t);
   }
   function paintMarks(){
@@ -73,12 +91,28 @@
     if (box.children.length === ms.length) return;
     box.innerHTML = ms.map(m => `<button class="mk" type="button" style="left:${m.t / d * 100}%" title="${h(fmt(m.t) + ' · ' + m.text)}" data-mt="${m.t}" aria-label="Comment: ${h(m.text)}"></button>`).join('');
   }
+  let listSig = '', showAll = false;
+  function list(force){
+    const box = $('mvclist'); if (!box) return; const ms = marks(), sig = (g('nowKey') || '') + '|' + ms.map(m => m.t + m.text + (m.at || '')).join('|') + showAll;
+    if (!force && sig === listSig) return nowRow(); listSig = sig;
+    box.hidden = !ms.length; if (!ms.length) { box.innerHTML = ''; return; }
+    const rows = showAll ? ms : ms.slice(0, 6);
+    box.innerHTML = `<h4>Comments · ${ms.length}</h4>` + rows.map((m, i) => `<div class="mvc-row" data-t="${m.t}"><span class="mvav" aria-hidden="true">${h(initial(m))}</span><span class="mvc-text">${h(m.text)}${m.lt ? `<span class="mvc-q">on “${h(m.lt)}”</span>` : ''}</span><button type="button" class="mvc-tm" data-seek="${m.t}" aria-label="Play from ${fmt(m.t)}">${fmt(m.t)}</button><button type="button" class="mvc-x" data-del="${i}" aria-label="Delete comment">×</button></div>`).join('') + (ms.length > 6 ? `<button type="button" class="mvc-more">${showAll ? 'Show fewer' : `Show all ${ms.length}`}</button>` : '');
+    box.onclick = e => {
+      const s = e.target.closest('[data-seek]'); if (s) { audio.currentTime = +s.dataset.seek; if (audio.paused) $('pplay')?.click(); return; }
+      if (e.target.closest('.mvc-more')) { showAll = !showAll; return list(true); }
+      const d = e.target.closest('[data-del]'); if (d) { const m = rows[+d.dataset.del], k = g('nowKey'), all = (g('noteOf')?.(k) || {}).marks || [];
+        g('writeNote')?.(k, {marks: all.filter(x => !(x.t === m.t && x.text === m.text && (x.at || '') === (m.at || '')))}); $('pmks') && ($('pmks').innerHTML = ''); setTimeout(() => list(true), 100); }
+    };
+    nowRow();
+  }
+  function nowRow(){ const t = audio.currentTime || 0; for (const r of document.querySelectorAll('#mvclist .mvc-row')) { const mt = +r.dataset.t; r.classList.toggle('now', t >= mt - 0.2 && t < mt + 4); } }
   function post(){
     const inp = $('mvcfi'), text = inp.value.trim(); if (!text || !g('nowKey')) return;
     // goes through the app's own marker save, so email/copy notes and the list keep working
     const mk = $('pmkt'), add = $('pmka'); if (!mk || !add) return;
     mk.value = text; add.click(); inp.value = ''; $('mvcfb').disabled = true;
-    setTimeout(() => bubble({t: Math.round(audio.currentTime * 10) / 10, text}, 3500), 120);
+    setTimeout(() => { bubble({t: Math.round(audio.currentTime * 10) / 10, text}, 3500); list(true); }, 120);
   }
 
   function mount(){
@@ -88,12 +122,13 @@
     form = document.createElement('div'); form.id = 'mvcf';
     form.innerHTML = `<span class="mvav" aria-hidden="true">M</span><input id="mvcfi" type="text" maxlength="200" placeholder="Write a comment…" aria-label="Comment at this spot in the song" enterkeyhint="send"><span class="n" id="mvcfn">at 0:00</span><button type="button" id="mvcfb" disabled>Post</button>`;
     (document.getElementById('ptrimrow') || seek).after(form);
+    const lb = document.createElement('div'); lb.id = 'mvclist'; lb.hidden = true; form.after(lb);
     $('mvcfi').addEventListener('input', e => { $('mvcfb').disabled = !e.target.value.trim(); });
     $('mvcfi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); post(); } e.stopPropagation(); });
     $('mvcfb').onclick = post;
     audio.addEventListener('timeupdate', tick);
     audio.addEventListener('seeked', () => { lastT = audio.currentTime; });
-    audio.addEventListener('loadedmetadata', () => { clearAll(); lastT = 0; });
+    audio.addEventListener('loadedmetadata', () => { clearAll(); lastT = 0; showAll = false; list(true); });
     // hover / tap a marker avatar to read it
     bar.addEventListener('pointerover', e => { const b = e.target.closest('#pmks .mk'); if (!b) return; const m = marks().find(x => x.t === +b.dataset.mt); m && bubble(m, 2500); });
   }
