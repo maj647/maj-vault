@@ -27,3 +27,9 @@ label:has(#paccord){display:none!important}`;
   };
   new MutationObserver(() => { clearTimeout(clean.t); clean.t = setTimeout(clean, 60); }).observe(document.documentElement, {childList: true, subtree: true});
 })();
+/* Google says "too many requests": the app waits and retries by itself — say so instead of failing */
+addEventListener('mv-busy', e => {
+  const s = Math.ceil((e.detail?.wait || 0) / 1000), note = document.getElementById('sendnote');
+  const msg = `Google is busy, trying again in ${s}s…`;
+  if (note && note.offsetParent) note.textContent = msg; else if (e.detail?.send) { try { (0, eval)('toast')(msg); } catch (_) {} }
+});
