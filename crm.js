@@ -328,7 +328,7 @@
     const i = c.info || {}, others = m.list.filter(x => x.id !== id);
     return `<div class="q-sb"><button type="button" class="q-b" data-c="back">‹ Back</button><span style="flex:1"></span><button type="button" class="q-b" data-c="newbook" data-cl="${h(id)}">+ Session</button><button type="button" class="q-b" data-c="newtask" data-cl="${h(id)}">+ Task</button></div>
       <div class="q-f" data-form="client" data-id="${h(id)}"><label>Name<input name="name" value="${h(c.name)}"></label><label>Emails (comma separated)<input name="emails" value="${h([...c.emails].join(', '))}"></label><label>Phone<input name="phone" type="tel" value="${h(i.phone || '')}"></label><label>Instagram<input name="ig" value="${h(i.ig || '')}" placeholder="@handle"></label>
-      <label>Usual rate / hour<input name="rate" type="number" min="0" value="${h(i.rate || '')}"></label><label>Usual studio<input name="room" value="${h(i.room || '')}"></label><label class="q-wide">Notes<textarea name="notes" placeholder="How they like their mixes, deal terms, reminders…">${h(i.notes || '')}</textarea></label>
+      <label>Usual rate / hour<input name="rate" type="number" min="0" value="${h(i.rate || '')}"></label><label>Usual studio<input name="room" value="${h(i.room || '')}"></label><label class="q-wide">Notes<textarea name="notes" placeholder="How they like their mixes, deal terms, reminders…">${h(i.notes || '')}</textarea></label>${c.emails.size && window.mvSenders ? `<label class="q-wide" style="flex-direction:row;align-items:center;gap:8px;color:var(--fg)"><input type="checkbox" data-autofile="${h(id)}" ${[...c.emails].some(e => e in window.mvSenders()) ? 'checked' : ''}> Put every song they email me straight into their folder</label>` : ''}
       <div class="q-wide q-sb"><button type="button" class="q-b q-p" data-c="saveclient">Save</button>${others.length ? `<select data-merge="${h(id)}" aria-label="Merge into another client"><option value="">Same person as…</option>${others.map(x => `<option value="${h(x.id)}">${h(x.name)}</option>`).join('')}</select>` : ''}<button type="button" class="q-b" data-c="hideclient" data-cl="${h(id)}" style="margin-left:auto">${id.startsWith('m:') ? 'Delete' : 'Hide'}</button></div></div>
       <div class="q-grid"><div class="q-stat"><b>${c.songs.size}</b><span>songs</span></div><div class="q-stat"><b>${c.out.length}</b><span>files sent</span></div><div class="q-stat"><b>${c.inn.length}</b><span>files received</span></div><div class="q-stat"><b>${money(c.bookings.filter(b => b.status !== 'cancelled' && b.status !== 'hold').reduce((s, b) => s + bookTotal(b), 0))}</b><span>booked</span></div><div class="q-stat"><b>${money(Math.max(0, c.owed))}</b><span>owed</span></div></div>
       ${form?.type === 'book' ? bookForm(m) : ''}${form?.type === 'task' ? taskForm(m) : ''}
@@ -371,6 +371,7 @@
   }
   function onChange(e){
     const el = e.target;
+    if (el.dataset.autofile) { const c = model().cl.get(el.dataset.autofile); if (!c || !window.mvSetSender) return; for (const em of c.emails) window.mvSetSender(em, el.checked ? c.name : null); return; }
     if (el.dataset.q) { (el.dataset.q === 'clients' ? clients : deliveries).q = el.value; const p = el.selectionStart; render(); const n = dlg.querySelector(`[data-q="${el.dataset.q}"]`); n?.focus(); try { n.setSelectionRange(p, p); } catch (_) {} return; }
     if (el.dataset.merge) { const into = el.value; if (!into) return; doc.clients[el.dataset.merge] = {...(doc.clients[el.dataset.merge] || {}), into}; save(); open1 = into; toast('Merged.'); return render(); }
     const f = el.closest('[data-form=task]'); if (f && ['kind', 'client', 'song'].includes(el.name)) { Object.assign(form.t, fd('[data-form=task]')); if (el.name !== 'kind') form.t.file = ''; if (el.name === 'song') form.t.file = latestAudio(el.value)?.name || ''; render(); }
@@ -399,4 +400,12 @@
   }
   const wait = setInterval(() => { if (ready()) { clearInterval(wait); mount(); } }, 400);
   window.__crmTest = {analyse, findings, model: () => model(), doc: () => doc};
+})();
+/* "everything this person emails me goes in their folder" — sender rules for Maj Clients
+   (an empty name = their usual folder, worked out from the files you've sent them) */
+(() => {
+  const g = n => { try { return (0, eval)(n); } catch (_) { return undefined; } };
+  const DEFAULTS = {'oneyoungtz@gmail.com': ''};
+  window.mvSenders = () => { const a = g('artistsDoc') || {}, out = {...DEFAULTS, ...(a.senders || {})}; for (const k of Object.keys(out)) if (out[k] === null) delete out[k]; return out; };
+  window.mvSetSender = (email, name) => { const a = g('artistsDoc'); if (!a) return; a.senders = {...(a.senders || {}), [String(email).toLowerCase()]: name}; g('saveArtists')?.(name === null ? 'Stopped auto-filing ' + email : `Everything ${email} emails you now goes in ${name || 'their'} folder`); };
 })();
