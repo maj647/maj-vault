@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; media-src https://drive.google.com https://*.googleusercontent.com https://drive.usercontent.google.com; frame-src https://drive.google.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cut">
 <meta name="author" content="Adil Majarali">
 <meta name="robots" content="noindex">
@@ -17,7 +19,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.
 body{display:grid;place-items:center;min-height:100dvh;overflow-x:hidden;padding:24px 16px}
 .bg{position:fixed;inset:-20%;background:radial-gradient(50% 45% at 50% 40%,var(--c1),transparent 70%),radial-gradient(40% 40% at 70% 80%,var(--c2),transparent 70%);filter:blur(60px);opacity:.35;z-index:-1}
 main{width:min(420px,100%);display:grid;justify-items:center;gap:22px;text-align:center}
-.from{color:var(--muted);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.from{color:var(--muted);font-size:15px}
 h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 .stage{--s:min(78vw,330px);position:relative;width:var(--s);height:var(--s);touch-action:none;user-select:none;-webkit-user-select:none}
 /* the record (under the sleeve, slides out once it's peeled) */
@@ -38,7 +40,7 @@ h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em;overflow-wrap:a
 .sleeve .a{font-size:13px;opacity:.85}
 .sleeve .ring{position:absolute;inset:14%;border-radius:50%;border:1px solid rgb(255 255 255/.14)}
 .flap{pointer-events:none;background:linear-gradient(135deg,#e9e6f2,#b9b5c8 60%,#8e8a9f);box-shadow:-6px -6px 18px rgb(0 0 0/.35)}
-.hint{position:absolute;right:10px;bottom:10px;font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#111;background:rgb(255 255 255/.85);border-radius:999px;padding:6px 10px;animation:nudge 2.2s ease-in-out infinite;pointer-events:none}
+.hint{position:absolute;right:10px;bottom:10px;font:600 12px Inter,sans-serif;color:#111;background:rgb(255 255 255/.85);border-radius:999px;padding:6px 10px;animation:nudge 2.2s ease-in-out infinite;pointer-events:none}
 @keyframes nudge{0%,70%,100%{transform:translate(0,0)}80%{transform:translate(-4px,-4px)}}
 .open .sleeve{transform:translateX(-118%) rotate(-8deg);opacity:0;pointer-events:none}
 .open .flap,.open .hint{opacity:0}

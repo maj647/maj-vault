@@ -214,9 +214,9 @@
 #crm .q-ct button.q-on{background:var(--accent-soft);color:var(--fg)}
 #crm .q-cb{height:calc(100% - 104px);overflow:auto;padding:16px;-webkit-overflow-scrolling:touch}
 #crm .q-x{border:0;background:var(--chip);color:var(--fg);width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer}
-#crm .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
-#crm .q-stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}#crm .q-stat b{display:block;font:600 22px/1.1 var(--body)}#crm .q-stat span{color:var(--muted);font-size:12.5px}
-#crm h3{font:600 13px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px}
+#crm .q-grid{display:flex;flex-wrap:wrap;gap:14px 28px;margin:4px 0 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+#crm .q-stat{min-width:0}#crm .q-stat b{display:block;font:650 24px/1.1 var(--body);font-variant-numeric:tabular-nums;letter-spacing:-.01em}#crm .q-stat span{color:var(--muted);font-size:13px}
+#crm h3{font:600 15px var(--body);color:var(--fg);margin:22px 0 8px}
 #crm .q-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:6px}
 #crm .q-row.q-btn{cursor:pointer;width:100%;text-align:left;color:inherit;font:inherit}#crm .q-row.q-btn:hover{border-color:var(--accent)}
 #crm .q-row .q-grow{flex:1;min-width:0}#crm .q-row .q-grow b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#crm .q-row .q-grow small{color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -242,7 +242,7 @@
   }
   function shell(){
     dlg = document.createElement('dialog'); dlg.id = 'crm'; dlg.setAttribute('aria-label', 'CRM');
-    dlg.innerHTML = `<div class="q-ch"><h2>CRM <span class="q-pill">AI audio engineer</span></h2><button type="button" class="q-x" data-c="close" aria-label="Close">×</button></div><div class="q-ct" role="tablist"></div><div class="q-cb"></div>`;
+    dlg.innerHTML = `<div class="q-ch"><h2>CRM</h2><button type="button" class="q-x" data-c="close" aria-label="Close">×</button></div><div class="q-ct" role="tablist"></div><div class="q-cb"></div>`;
     document.body.append(dlg);
     dlg.addEventListener('click', onClick); dlg.addEventListener('change', onChange); dlg.addEventListener('submit', e => e.preventDefault());
     dlg.addEventListener('close', () => { if (location.hash === '#crm') history.replaceState(null, '', location.pathname + location.search); });

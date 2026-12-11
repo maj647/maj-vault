@@ -45,7 +45,7 @@
 .dock.np #mvclist{display:block;order:2}
 @media (min-width:641px){#mvclist{display:block}}
 #mvclist[hidden]{display:none!important}
-#mvclist h4{margin:10px 0 6px;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#mvclist h4{margin:12px 0 6px;font:600 15px var(--body);color:var(--fg)}
 #mvclist .mvc-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-top:1px solid var(--line);transition:background .25s}
 #mvclist .mvc-row:first-of-type{border-top:0}
 #mvclist .mvc-row.now{background:var(--accent-soft);border-radius:10px}
@@ -97,7 +97,7 @@
     if (!force && sig === listSig) return nowRow(); listSig = sig;
     box.hidden = !ms.length; if (!ms.length) { box.innerHTML = ''; return; }
     const rows = showAll ? ms : ms.slice(0, 6);
-    box.innerHTML = `<h4>Comments · ${ms.length}</h4>` + rows.map((m, i) => `<div class="mvc-row" data-t="${m.t}"><span class="mvav" aria-hidden="true">${h(initial(m))}</span><span class="mvc-text">${h(m.text)}${m.lt ? `<span class="mvc-q">on “${h(m.lt)}”</span>` : ''}</span><button type="button" class="mvc-tm" data-seek="${m.t}" aria-label="Play from ${fmt(m.t)}">${fmt(m.t)}</button><button type="button" class="mvc-x" data-del="${i}" aria-label="Delete comment">×</button></div>`).join('') + (ms.length > 6 ? `<button type="button" class="mvc-more">${showAll ? 'Show fewer' : `Show all ${ms.length}`}</button>` : '');
+    box.innerHTML = `<h4>${ms.length === 1 ? '1 comment' : ms.length + ' comments'}</h4>` + rows.map((m, i) => `<div class="mvc-row" data-t="${m.t}"><span class="mvav" aria-hidden="true">${h(initial(m))}</span><span class="mvc-text">${h(m.text)}${m.lt ? `<span class="mvc-q">on “${h(m.lt)}”</span>` : ''}</span><button type="button" class="mvc-tm" data-seek="${m.t}" aria-label="Play from ${fmt(m.t)}">${fmt(m.t)}</button><button type="button" class="mvc-x" data-del="${i}" aria-label="Delete comment">×</button></div>`).join('') + (ms.length > 6 ? `<button type="button" class="mvc-more">${showAll ? 'Show fewer' : `Show all ${ms.length}`}</button>` : '');
     box.onclick = e => {
       const s = e.target.closest('[data-seek]'); if (s) { audio.currentTime = +s.dataset.seek; if (audio.paused) $('pplay')?.click(); return; }
       if (e.target.closest('.mvc-more')) { showAll = !showAll; return list(true); }
