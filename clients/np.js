@@ -92,6 +92,10 @@
     const d = document.createElement('div'); d.className = 'mvdisc'; d.setAttribute('aria-hidden', 'true');
     art.replaceWith(w); d.append(art); w.append(d, Object.assign(document.createElement('div'), {className: 'mvsheen'}));
     paintBg();
+    // the player redraws its cover without the picture and waits for the list to fetch it; fetch it here
+    // so the photo never drops off the big record
+    const id = art.dataset.art;
+    if (id && !art.querySelector('img')) { art.dataset.seen = 1; Promise.resolve(g('artUrl')?.(id)).then(u => { if (u && !art.querySelector('img')) { art.insertAdjacentHTML('beforeend', `<img alt="" src="${u}">`); paintBg(); } }).catch(() => {}); }
   }
   function paintBg(){
     const img = $('npart')?.querySelector('.npcover img'), dock = $('dock'); if (!dock) return;
