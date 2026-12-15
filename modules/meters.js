@@ -11,12 +11,16 @@
 .dock.np #mvmeter{order:5;width:100%;box-sizing:border-box}
 #mvmeter canvas{display:block;width:100%;border-radius:6px}
 #mvmeter .peaks{height:22px}
-#mvmeter .row{display:flex;align-items:center;gap:10px}
-#mvmeter .nums{display:flex;gap:10px 12px;flex:1;min-width:0;flex-wrap:wrap}
-#mvmeter .nums span{color:var(--m-dim)}
-#mvmeter .nums b{font:600 12.5px Inter,system-ui,sans-serif;color:rgba(255,255,255,.92);margin-left:4px}
+/* one fixed layout: every cell has a set width, so changing numbers never move anything */
+#mvmeter .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;align-items:center;gap:8px;height:34px}
+#mvmeter .cell{display:grid;gap:2px;min-width:0}
+#mvmeter .cell span{color:var(--m-dim);font-size:10.5px;white-space:nowrap}
+#mvmeter .cell b{font:600 13px Inter,system-ui,sans-serif;color:rgba(255,255,255,.92);white-space:nowrap;overflow:hidden;
+  font-variant-numeric:tabular-nums;transition:color .2s}
 #mvmeter button{all:unset;cursor:pointer;border-radius:999px;padding:5px 10px;font:600 11px Inter,system-ui,sans-serif;background:#1b1e23;color:var(--m-dim)}
 #mvmeter button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#mvmeter .clip{width:34px;text-align:center}
+#mvmeter .mb{width:38px;text-align:center}
 #mvmeter .clip.on{background:#ff4a3d;color:#fff}
 #mvmeter .more{display:grid;grid-template-columns:1fr 96px 150px;gap:8px}
 #mvmeter .more[hidden]{display:none}
@@ -36,8 +40,10 @@
     panel.innerHTML = `
       <canvas class="peaks" title="Left on top, right underneath. Green is safe, yellow is hot, red is close to clipping."></canvas>
       <div class="row">
-        <div class="nums"><div><span>Peak</span><b data-k="pk">−∞</b></div><div><span>Loudness</span><b data-k="lufs">−∞</b></div><div><span>Width</span><b data-k="w">–</b></div></div>
-        <button class="clip" type="button" title="Tap to reset">No clipping</button>
+        <div class="cell"><span>Peak dB</span><b data-k="pk">–</b></div>
+        <div class="cell" title="Loudness, the measure streaming services use"><span>LUFS</span><b data-k="lufs">–</b></div>
+        <div class="cell"><span>Width</span><b data-k="w">–</b></div>
+        <button class="clip" type="button" title="Lights red if the song hits 0 dB. Tap to reset.">Clip</button>
         <button class="mb" type="button" aria-expanded="false">More</button>
       </div>
       <div class="more" hidden><canvas class="spec" title="Spectrogram: bass at the bottom, highs at the top"></canvas><canvas class="scope" title="Stereo width"></canvas><canvas class="vu" title="VU: 0 = −18 dBFS"></canvas></div>`;
@@ -50,8 +56,8 @@
   function paintClip(){
     const b = panel.querySelector('.clip'), on = clipL || clipR;
     b.classList.toggle('on', on);
-    const t = on ? `Clipped ${clipL && clipR ? 'L+R' : clipL ? 'L' : 'R'}` : 'No clipping';
-    if (b.textContent !== t) b.textContent = t;
+    const t = on ? `Clipped on the ${clipL && clipR ? 'left and right' : clipL ? 'left' : 'right'}. Tap to reset.` : 'Lights red if the song hits 0 dB. Tap to reset.';
+    if (b.title !== t) { b.title = t; b.setAttribute('aria-label', on ? 'Clipped' : 'No clipping'); }
   }
 
   function place(){
@@ -150,11 +156,14 @@
           c.fillText(String(m), cx + Math.cos(a) * (R - 13 * r), cy + Math.sin(a) * (R - 13 * r)); }
         const a = A(S.vu + 18) - Math.PI / 2; c.strokeStyle = '#111'; c.lineWidth = 1.5 * r; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke(); }
     }
-    if (t - S.lastNum > 100) {
+    S.lu = S.lu == null || !isFinite(S.lu) ? lufs : S.lu + (lufs - S.lu) * Math.min(1, dt / 0.6);   // steady readout
+    if (t - S.lastNum > 250) {
       S.lastNum = t;
       const set = (k, v) => { const e = panel.querySelector(`[data-k="${k}"]`); if (e && e.textContent !== v) e.textContent = v; };
-      set('pk', fmt(Math.min(0, S.pkShow)) + ' dB'); set('lufs', (lufs < -70 ? '−∞' : fmt(lufs)) + ' LUFS');
-      set('w', !isFinite(corr) || rms < 1e-4 ? '–' : corr > 0.98 ? 'Mono' : corr < 0 ? 'Out of phase' : `${Math.round((1 - corr) * 100)}%`);
+      set('pk', S.pkShow < -70 ? '–' : fmt(Math.min(0, S.pkShow)));
+      set('lufs', S.lu < -70 ? '–' : fmt(S.lu));
+      set('w', !isFinite(corr) || rms < 1e-4 ? '–' : corr > 0.98 ? 'Mono' : corr < 0 ? 'Phase!' : `${Math.round((1 - corr) * 100)}%`);
+      const wE = panel.querySelector('[data-k="w"]'); if (wE) wE.style.color = isFinite(corr) && corr < 0 && rms > 1e-4 ? '#ff4a3d' : '';
       const pkE = panel.querySelector('[data-k="pk"]'); if (pkE) pkE.style.color = S.pkShow > -0.1 ? '#ff4a3d' : S.pkShow > -3 ? '#f4c430' : '';
       paintClip();
     }
