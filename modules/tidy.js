@@ -5,6 +5,8 @@
   const s = document.createElement('style'); s.textContent = `
 /* the "connected and empty" card, the stats/activity card and the lyrics-index line (Flagged / Needs work live in the filters and search) */
 #banner .banner,#stats,#lyrstat{display:none!important}
+/* speed: the browser skips laying out and painting song rows that are off screen */
+.list>.song:not(.open):not(.playing){content-visibility:auto;contain-intrinsic-size:auto 66px}
 /* import lives in the search/command list now ("Import Gmail-only songs") */
 #impbtn{display:none!important}
 /* song rows: no Gmail envelope, no "not bounced yet" (that's the filter chip) */

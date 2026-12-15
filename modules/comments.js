@@ -12,6 +12,9 @@
 
   const css = `
 #mvcl{position:absolute;left:0;right:0;bottom:calc(100% + 8px);height:0;pointer-events:none;z-index:4}
+/* in the small player bar the bubbles would sit on top of the play buttons: never let them block a tap, and skip them on phones */
+.dock:not(.np) .mvcb{pointer-events:none!important}
+@media (max-width:640px){.dock:not(.np) #mvcl{display:none}}
 .mvcb{position:absolute;bottom:0;box-sizing:border-box;white-space:normal;transform:translateX(-50%);display:flex;gap:7px;align-items:flex-start;
   background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:7px 10px 7px 7px;box-shadow:0 10px 30px -12px rgb(0 0 0/.6);

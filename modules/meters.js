@@ -178,7 +178,8 @@
     if (b.dataset.mvm) return; b.dataset.mvm = 1; b.title = 'Peak meters with clip light, loudness and width';
     b.addEventListener('click', () => setTimeout(() => (g('vizWanted') ? start() : stop()), 0));
   };
-  new MutationObserver(() => { hook(); if (panel && !panel.hidden) place(); }).observe(document.documentElement, {childList: true, subtree: true});
+  let moT = 0;
+  new MutationObserver(() => { if (moT) return; moT = requestAnimationFrame(() => { moT = 0; hook(); if (panel && !panel.hidden) place(); }); }).observe(document.documentElement, {childList: true, subtree: true});
   // keep it live: any sign of playback restarts the meters if they stopped
   const wake = e => { if (e.target && e.target.id === 'audio' && g('vizWanted') && !running) start(); };
   for (const ev of ['play', 'playing', 'seeked', 'timeupdate']) document.addEventListener(ev, wake, true);

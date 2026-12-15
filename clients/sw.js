@@ -5,12 +5,12 @@
  * - Streams Drive audio of any size with seeking (passes Range through, adds your sign-in).
  * - Keeps the app shell so it opens instantly, even offline.
  */
-const SHELL = 'mv-shell-c24c18e456f';
-const FILES = ['./', 'index.html', 'platform.js', 'group.js', 'crm.js', 'live.js', 'trim.js', 'np.js', 'tidy.js', 'npui.js', 'meters.js', 'comments.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vault.bin'];
+const SHELL = 'mv-cshell-669e58903d';
+const FILES = ['./', 'index.html', '../app.js', '../app.css', '../platform.js', '../modules/group.js', '../modules/crm.js', '../modules/live.js', '../modules/np.js', '../modules/comments.js', '../modules/tidy.js', '../modules/npui.js', '../modules/meters.js', '../modules/trim.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];  // shared code lives one folder up
 let token = null, exp = 0;
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mv-shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mv-cshell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('message', e => { if (e.data?.type === 'token') { token = e.data.token; exp = e.data.exp || 0; } });
 
 async function getToken(){
