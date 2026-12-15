@@ -3036,6 +3036,7 @@ async function play(e, t, s) {
       loadKey = null;
       markPlaying();
       startUrl(t, e.name);
+      window.mvEnsureWave?.(e);
       $("pdl").hidden = false;
       if (!anOf(e)) {
         noteFormat(e, null, t);
@@ -7733,13 +7734,13 @@ function emailNotes(e) {
     const e = nowV && wavesIdx.get(normName(nowV.name));
     var t;
     a = e ? ((t = e), Uint8Array.from(atob(t), (e) => e.charCodeAt(0))) : null;
-    s.classList.toggle("wvon", !!a);
+    s.classList.toggle("wvon", true); // always draw: a placeholder until the real waveform arrives
     o = 0;
     r();
   }
   function r() {
     n = 0;
-    if (!a) {
+    if (!nowV) {
       t.width = 0;
       return;
     }
@@ -7762,7 +7763,8 @@ function emailNotes(e) {
     const g = Math.floor(c / (f + h));
     for (let e = 0; e < g; e++) {
       const t = e / g;
-      const s = a[Math.min(a.length - 1, Math.floor(t * a.length))] / 255;
+      // no waveform yet: low, even bars with a gentle shape so the bar never looks empty
+      const s = a ? a[Math.min(a.length - 1, Math.floor(t * a.length))] / 255 : 0.16 + 0.05 * Math.sin(e * 0.7);
       const n = Math.max(o * 2, s * (d - o * 4));
       l.fillStyle = t <= p ? m : "rgba(160,150,190,.38)";
       l.fillRect(e * (f + h), (d - n) / 2, f, n);
@@ -7781,6 +7783,31 @@ function emailNotes(e) {
     new ResizeObserver(l).observe(s);
   } catch (e) {}
   window.mvWave = i;
+  // Streamed songs (played straight from Drive) have no file in memory, so fetch it once to draw the waveform.
+  // The result is saved, so every later play is instant.
+  window.mvEnsureWave = async function (v) {
+    const k = normName(v.name);
+    if (wavesIdx.has(k) || navigator.connection?.saveData) {
+      return;
+    }
+    const saved = await metaGet("wave:" + k).catch(() => null);
+    if (saved) {
+      wavesIdx.set(k, saved);
+      if (nowV === v) {
+        i();
+      }
+      return;
+    }
+    if ((v.size || 0) > 60000000) {
+      return;
+    }
+    try {
+      const blob = await fetchAudio(v);
+      if (blob && blob.size < 60000000) {
+        await window.mvWaveFromBlob(k, blob);
+      }
+    } catch (e) {}
+  };
   window.mvWaveFromBlob = async function (e, t) {
     if (navigator.connection?.saveData) {
       return;
@@ -7793,11 +7820,14 @@ function emailNotes(e) {
       }
       return;
     }
-    await new Promise((e) =>
-      (window.requestIdleCallback || setTimeout)(e, {
-        timeout: 3000,
-      }),
-    );
+    if (!(nowV && normName(nowV.name) === e)) {
+      // not the song on screen: wait for a quiet moment
+      await new Promise((e) =>
+        (window.requestIdleCallback || setTimeout)(e, {
+          timeout: 3000,
+        }),
+      );
+    }
     try {
       const s = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!s) {
