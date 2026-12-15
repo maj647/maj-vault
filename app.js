@@ -7909,7 +7909,8 @@ document.addEventListener("click", (e) => {
   $("dock").addEventListener(
     "touchstart",
     (e) => {
-      s = e.target.closest("#pbar, input, select, .pextra") ? null : e.touches[0].clientY;
+      // modules/sheet.js handles these swipes when it's loaded (direction lock, velocity, only from the top)
+      s = window.mvSheet || e.target.closest("#pbar, input, select, .pextra") ? null : e.touches[0].clientY;
     },
     {
       passive: true,
