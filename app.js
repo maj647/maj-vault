@@ -6075,6 +6075,36 @@ function timeline(e) {
     })
     .join("")}</div>`;
 }
+// Open or close a song without the list moving: the tapped row stays exactly where it was on screen
+// (even when a song above it closes), and it grows or shrinks smoothly instead of popping.
+function keepPlace(key, change) {
+  const rowOf = () => document.querySelector(`#out .song[data-k="${CSS.escape(key)}"]`);
+  const before = rowOf();
+  const top0 = before ? before.getBoundingClientRect().top : null;
+  const h0 = before ? before.offsetHeight : 0;
+  change();
+  draw();
+  const row = rowOf();
+  if (!row || top0 == null) {
+    return;
+  }
+  const dy = row.getBoundingClientRect().top - top0;
+  if (Math.abs(dy) > 0.5) {
+    window.scrollTo({ top: window.scrollY + dy, behavior: "instant" });
+  }
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && row.animate) {
+    const h1 = row.offsetHeight;
+    if (Math.abs(h1 - h0) > 4) {
+      row.animate(
+        [
+          { height: h0 + "px", overflow: "hidden" },
+          { height: h1 + "px", overflow: "hidden" },
+        ],
+        { duration: Math.min(320, 160 + Math.abs(h1 - h0) / 6), easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
+    }
+  }
+}
 function jumpTo(e) {
   const t = songs.get(e);
   if (!t) {
@@ -6162,22 +6192,13 @@ $("out").addEventListener("click", (e) => {
   }
   if (e.target.closest("button.head")) {
     if (open.has(s)) {
-      open.delete(s);
-      draw();
+      keepPlace(s, () => open.delete(s));
       return;
     }
-    open.clear();
-    open.add(s);
     const e = mainVersion(s, a);
-    draw();
-    requestAnimationFrame(() => {
-      const e = [...document.querySelectorAll("#out .song")].find((e) => e.dataset.k === s);
-      if (e && e.getBoundingClientRect().top < 140) {
-        e.scrollIntoView({
-          block: "start",
-          behavior: "smooth",
-        });
-      }
+    keepPlace(s, () => {
+      open.clear();
+      open.add(s);
     });
     if (e && nowV !== e) {
       queue = null;
@@ -6187,13 +6208,14 @@ $("out").addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest("[data-info]")) {
-    if (open.has(s)) {
-      open.delete(s);
-    } else {
-      open.clear();
-      open.add(s);
-    }
-    draw();
+    keepPlace(s, () => {
+      if (open.has(s)) {
+        open.delete(s);
+      } else {
+        open.clear();
+        open.add(s);
+      }
+    });
     return;
   }
   const n = e.target.closest("[data-st]");
@@ -7990,10 +8012,8 @@ document.addEventListener("click", (e) => {
         const t = e.querySelector('[aria-selected="true"]');
         if (t && !e._scrolled) {
           e._scrolled = true;
-          t.scrollIntoView({
-            inline: "center",
-            block: "nearest",
-          });
+          // centre the chosen tab sideways only; scrollIntoView would also move the page up or down
+          e.scrollLeft = Math.max(0, t.offsetLeft - (e.clientWidth - t.offsetWidth) / 2);
         }
       });
     }
