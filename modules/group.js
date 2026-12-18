@@ -28,6 +28,9 @@
     return p[b.length];
   }
 
+  // your answers to "same song?" questions: {pairs: [[keyA, keyB]], no: ["keyA>keyB"]}
+  const joinsDoc = () => { const d = g('notes')?.get?.('joins'); return d && typeof d === 'object' ? d : {pairs: [], no: []}; };
+  window.mvJoinsDoc = joinsDoc;
   window.mvMergeLog = [];
   window.mvRegroup = function(){
     const songs = g('songs'), notes = g('notes'); if (!songs || songs.size < 2) return;
@@ -53,6 +56,8 @@
         if (lev(a, b) <= (a.length >= 24 ? 2 : 1) && a.replace(/\D/g, '') === b.replace(/\D/g, '')) link(role + '|' + a, role + '|' + b);
       }
     }
+    // songs you told the app are the same song (saved with your notes, so every device agrees)
+    for (const [a, b] of (joinsDoc().pairs || [])) if (songs.has(a) && songs.has(b)) link(a, b);
     for (const drop of parent.keys()) {
       const keep = find(drop), s = songs.get(drop), t = songs.get(keep); if (!s || !t) continue;
       for (const v of s.versions) { v.mergedFrom = s.title; t.versions.push(v); }
@@ -95,4 +100,97 @@
       return o;
     } catch (_) { return a; }
   };
+})();
+/* "Same song?" review: names that only differ by words like copy / high / low / slowed / v2 / dry / acapella.
+   The app never joins these on its own: it asks, and remembers your answer on every device. */
+(() => {
+  'use strict';
+  const g = n => { try { return (0, eval)(n); } catch (_) { return undefined; } };
+  const NOISE = new Set(('copy hi hii high low lo slowed slow sped up speed reverb edit edited new final version ver alt demo ref rough mix mixed ' +
+    'master mastered mstr clean dirty extended ext short radio acapella acca accapella acappella instrumental inst dry vox vocals vocal beat take ' +
+    'recovered normal bounce export main og original updated old fixed end send pass ft feat with w maj lil x the a').split(' '));
+  const core = k => {
+    const t = k.split('|').slice(1).join('|').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/)
+      .filter(w => w && !NOISE.has(w) && !/^v?\d+$|^\d+(st|nd|rd|th|x)$|^[+-]\d+/.test(w));
+    return t.join(' ');
+  };
+  const pairKey = (a, b) => (a < b ? a + '>' + b : b + '>' + a);
+  function candidates(){
+    const songs = g('songs'); if (!songs) return [];
+    const d = window.mvJoinsDoc ? window.mvJoinsDoc() : {pairs: [], no: []};
+    const no = new Set(d.no || []), by = new Map();
+    for (const [k, s] of songs) {
+      const role = k.slice(0, k.indexOf('|')), c = core(k);
+      if (c.replace(/ /g, '').length < 3) continue;
+      if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$/.test(c)) continue;   // date-named songs
+      const key = role + '#' + c; (by.get(key) || by.set(key, []).get(key)).push(k);
+    }
+    const out = [];
+    for (const ks of by.values()) {
+      if (ks.length < 2 || ks.length > 6) continue;        // big piles are generic names, not one song
+      const [first, ...rest] = ks;
+      for (const k of rest) if (!no.has(pairKey(first, k))) out.push([first, k]);
+    }
+    return out;
+  }
+  async function save(d){
+    const notes = g('notes'), ndb = g('ndb'), uid = g('uid');
+    d.updated = new Date().toISOString();
+    notes?.set?.('joins', d);
+    try { g('buildModel')(); g('draw')(); } catch (_) {}
+    try { if (ndb && uid) Promise.resolve(ndb.collection('data/users/' + uid).doc('joins').set(d)).catch(() => {}); } catch (_) {}
+  }
+  const css = document.createElement('style');
+  css.textContent = `#mvsame{border:1px solid var(--line);background:var(--card,transparent);color:var(--fg);border-radius:999px;padding:6px 12px;font:600 12px var(--body,inherit);cursor:pointer}
+#mvsame[hidden]{display:none}
+#mvsamed{border:0;border-radius:18px;padding:0;max-width:560px;width:calc(100% - 24px);background:var(--bg,#111);color:var(--fg,#eee)}
+#mvsamed::backdrop{background:rgba(0,0,0,.5)}
+#mvsamed header{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 8px}
+#mvsamed h2{font:600 17px var(--body,inherit);margin:0}
+#mvsamed p.lead{margin:0 18px 10px;color:var(--muted);font-size:13px}
+#mvsamed ul{list-style:none;margin:0;padding:0 12px 14px;max-height:65vh;overflow:auto;display:grid;gap:8px}
+#mvsamed li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+#mvsamed .nm{font:500 14px var(--body,inherit);overflow-wrap:anywhere}
+#mvsamed .nm small{color:var(--muted);font-weight:400}
+#mvsamed .acts{display:flex;gap:8px}
+#mvsamed .acts button,#mvsamed .x{border:1px solid var(--line);background:none;color:var(--fg);border-radius:999px;padding:7px 14px;font:600 13px var(--body,inherit);cursor:pointer}
+#mvsamed .acts .yes{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#000)}`;
+  document.head.append(css);
+  function render(dlg){
+    const songs = g('songs'), list = candidates(), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const name = k => { const s = songs.get(k); return s ? `${esc(s.title)} <small>· ${s.versions.length} version${s.versions.length === 1 ? '' : 's'}</small>` : esc(k); };
+    dlg.innerHTML = `<header><h2>Same song?</h2><button class="x" type="button" data-close>Done</button></header>
+      <p class="lead">${list.length ? 'These names only differ by words like copy, high, low, slowed or v2. Join the ones that are one song; its versions stay, just under one name.' : 'Nothing left to check.'}</p>
+      <ul>${list.map(([a, b], i) => `<li data-i="${i}"><div class="nm">${name(a)}</div><div class="nm">${name(b)}</div>
+        <div class="acts"><button class="yes" type="button" data-yes>Same song</button><button type="button" data-no>Different songs</button></div></li>`).join('')}</ul>`;
+    dlg._list = list;
+  }
+  function open(){
+    let dlg = document.getElementById('mvsamed');
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mvsamed'; document.body.append(dlg);
+      dlg.addEventListener('click', async e => {
+        if (e.target === dlg || e.target.closest('[data-close]')) return dlg.close();
+        const li = e.target.closest('li[data-i]'); if (!li) return;
+        const [a, b] = dlg._list[+li.dataset.i], d = JSON.parse(JSON.stringify(window.mvJoinsDoc()));
+        d.pairs = d.pairs || []; d.no = d.no || [];
+        if (e.target.closest('[data-yes]')) d.pairs.push([a, b]); else if (e.target.closest('[data-no]')) d.no.push(pairKey(a, b)); else return;
+        await save(d); render(dlg); paint();
+      });
+    }
+    render(dlg); dlg.showModal();
+  }
+  function paint(){
+    let b = document.getElementById('mvsame');
+    const n = candidates().length;
+    if (!b) {
+      const host = document.querySelector('.bar') || document.querySelector('header'); if (!host) return;
+      b = document.createElement('button'); b.id = 'mvsame'; b.type = 'button'; b.onclick = open; host.append(b);
+    }
+    b.hidden = !n; const t = `${n} possible same song${n === 1 ? '' : 's'}`; if (b.textContent !== t) b.textContent = t;
+  }
+  window.mvSameSongs = {candidates, open};
+  let t = 0;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(paint, 400); }).observe(document.documentElement, {childList: true, subtree: false});
+  setInterval(paint, 5000);
 })();
