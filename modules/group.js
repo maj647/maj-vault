@@ -150,7 +150,11 @@
 #mvsamed p.lead{margin:0 18px 10px;color:var(--muted);font-size:13px}
 #mvsamed ul{list-style:none;margin:0;padding:0 12px 14px;max-height:65vh;overflow:auto;display:grid;gap:8px}
 #mvsamed li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
-#mvsamed .nm{font:500 14px var(--body,inherit);overflow-wrap:anywhere}
+#mvsamed .nm{font:500 14px var(--body,inherit);overflow-wrap:anywhere;display:flex;align-items:center;gap:10px}
+#mvsamed .nm span{flex:1;min-width:0}
+#mvsamed .pl{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--fg);cursor:pointer;display:grid;place-items:center;padding:0}
+#mvsamed .pl svg{width:14px;height:14px;fill:currentColor}
+#mvsamed .pl[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#000)}
 #mvsamed .nm small{color:var(--muted);font-weight:400}
 #mvsamed .acts{display:flex;gap:8px}
 #mvsamed .acts button,#mvsamed .x{border:1px solid var(--line);background:none;color:var(--fg);border-radius:999px;padding:7px 14px;font:600 13px var(--body,inherit);cursor:pointer}
@@ -158,7 +162,10 @@
   document.head.append(css);
   function render(dlg){
     const songs = g('songs'), list = candidates(), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-    const name = k => { const s = songs.get(k); return s ? `${esc(s.title)} <small>· ${s.versions.length} version${s.versions.length === 1 ? '' : 's'}</small>` : esc(k); };
+    const playing = k => { const a = document.getElementById('audio'); return a && !a.paused && g('nowKey') === k; };
+    const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+    const name = k => { const s = songs.get(k); if (!s) return esc(k); const on = playing(k);
+      return `<button class="pl" type="button" data-play="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'Pause' : 'Play'} ${esc(s.title)}">${on ? PAUSE : PLAY}</button><span>${esc(s.title)} <small>· ${s.versions.length} version${s.versions.length === 1 ? '' : 's'}</small></span>`; };
     dlg.innerHTML = `<header><h2>Same song?</h2><button class="x" type="button" data-close>Done</button></header>
       <p class="lead">${list.length ? 'These names only differ by words like copy, high, low, slowed or v2. Join the ones that are one song; its versions stay, just under one name.' : 'Nothing left to check.'}</p>
       <ul>${list.map(([a, b], i) => `<li data-i="${i}"><div class="nm">${name(a)}</div><div class="nm">${name(b)}</div>
@@ -171,6 +178,13 @@
       dlg = document.createElement('dialog'); dlg.id = 'mvsamed'; document.body.append(dlg);
       dlg.addEventListener('click', async e => {
         if (e.target === dlg || e.target.closest('[data-close]')) return dlg.close();
+        const pb = e.target.closest('[data-play]');
+        if (pb) {   // listen to either one right here, to hear if they're the same song
+          const k = pb.dataset.play, s = g('songs')?.get(k), a = document.getElementById('audio');
+          if (a && g('nowKey') === k) { a.paused ? a.play() : a.pause(); }
+          else if (s) { const v = (g('mainVersion') && g('mainVersion')(k, s)) || s.versions[0]; try { await g('play')(v, 0, k); } catch (_) {} }
+          setTimeout(() => render(dlg), 150); return;
+        }
         const li = e.target.closest('li[data-i]'); if (!li) return;
         const [a, b] = dlg._list[+li.dataset.i], d = JSON.parse(JSON.stringify(window.mvJoinsDoc()));
         d.pairs = d.pairs || []; d.no = d.no || [];
