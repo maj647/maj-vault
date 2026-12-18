@@ -31,6 +31,30 @@
   // your answers to "same song?" questions: {pairs: [[keyA, keyB]], no: ["keyA>keyB"]}
   const joinsDoc = () => { const d = g('notes')?.get?.('joins'); return d && typeof d === 'object' ? d : {pairs: [], no: []}; };
   window.mvJoinsDoc = joinsDoc;
+  // Maj Vault only: "Needs a look" is for songs that carry Maj's name. Files that are only there because they sit in
+  // his Drive (no "maj" anywhere in the song or file names) go to "Not mine", where he can look once more and clear them.
+  // Songs he cleared from "Not mine" are left out of the app altogether (saved with his notes on every device).
+  const OWN = /maj(?!or|est|ority)|lil\s*m\s*aj/i;
+  function tidyRoles(songs){
+    if (g('CLIENTS')) return;
+    const cleared = new Set((g('notes')?.get?.('cleared') || {}).keys || []);
+    for (const [k, s] of [...songs]) {
+      if (cleared.has(k.slice(k.indexOf('|') + 1)) && (k.startsWith('hidden|') || k.startsWith('review|'))) { songs.delete(k); continue; }
+      if (!k.startsWith('review|')) continue;
+      if (OWN.test(s.title) || s.versions.some(v => OWN.test(v.name || '') || OWN.test(v.session || '') || OWN.test(v.mergedFrom || ''))) continue;
+      const nk = 'hidden|' + k.slice(7);
+      songs.delete(k); s.role = 'hidden'; s.autoNotMine = true;
+      const t = songs.get(nk); if (t) t.versions.push(...s.versions); else songs.set(nk, s);
+    }
+  }
+  window.mvClearNotMine = async keys => {
+    const notes = g('notes'), ndb = g('ndb'), uid = g('uid');
+    const d = Object.assign({keys: []}, notes?.get?.('cleared') || {});
+    d.keys = [...new Set([...d.keys, ...keys])]; d.updated = new Date().toISOString();
+    notes?.set?.('cleared', d);
+    try { g('buildModel')(); g('draw')(); } catch (_) {}
+    try { if (ndb && uid) Promise.resolve(ndb.collection('data/users/' + uid).doc('cleared').set(d)).catch(() => {}); } catch (_) {}
+  };
   window.mvMergeLog = [];
   window.mvRegroup = function(){
     const songs = g('songs'), notes = g('notes'); if (!songs || songs.size < 2) return;
@@ -64,6 +88,7 @@
       window.mvMergeLog.push({keep, drop, from: s.title, into: t.title});
       songs.delete(drop);
     }
+    tidyRoles(songs);
   };
   // undo for one song: split the names that were folded in (remembered on this device)
   window.mvUnmerge = function(keep){
@@ -207,4 +232,33 @@
   let t = 0;
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(paint, 400); }).observe(document.documentElement, {childList: true, subtree: false});
   setInterval(paint, 5000);
+})();
+/* "Not mine" tab: one button to clear everything listed (after you've looked through it). Files stay where they are;
+   they just stop showing in the app. */
+(() => {
+  'use strict';
+  const g = n => { try { return (0, eval)(n); } catch (_) { return undefined; } };
+  const css = document.createElement('style');
+  css.textContent = `#mvclearbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:8px 0 12px;border:1px solid var(--line);border-radius:14px}
+#mvclearbar p{margin:0;color:var(--muted);font-size:13px;line-height:1.4}
+#mvclearbar button{flex:none;border:0;border-radius:999px;padding:9px 16px;font:600 13px var(--body,inherit);background:var(--accent);color:var(--on-accent,#000);cursor:pointer}`;
+  document.head.append(css);
+  function paint(){
+    const out = document.getElementById('out'); if (!out || g('CLIENTS')) return;
+    let bar = document.getElementById('mvclearbar');
+    const songs = g('songs'), on = g('tab') === 'hidden' && songs;
+    const keys = on ? [...songs.keys()].filter(k => k.startsWith('hidden|')).map(k => k.slice(7)) : [];
+    if (!on || !keys.length) { bar?.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'mvclearbar'; }
+    if (bar.nextElementSibling !== out) out.before(bar);
+    const n = keys.length, txt = `${n} song${n === 1 ? '' : 's'} without your name. Look through them, then clear them from the app. The files themselves stay where they are.`;
+    if (bar.dataset.n !== String(n)) {
+      bar.dataset.n = n;
+      bar.innerHTML = `<p></p><button type="button">Clear all ${n}</button>`;
+      bar.querySelector('p').textContent = txt;
+      bar.querySelector('button').onclick = () => { if (confirm(`Clear these ${n} songs from Maj Vault? The files aren't deleted, and anything new that comes in still shows up.`)) window.mvClearNotMine(keys); };
+    }
+  }
+  let t = 0;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(paint, 200); }).observe(document.documentElement, {childList: true, subtree: true});
 })();
