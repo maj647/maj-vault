@@ -126,7 +126,8 @@
     const sp = slider('Speed', 'Slower is lower, faster is higher, like a tape', 'sp');
     const tp = slider('Tempo', 'Slower or faster, same pitch', 'tp');
     if (vpre) { const n = vpre.querySelector('[data-vs="1"]'); if (n) n.textContent = '1×'; sp.box.insertBefore(vpre, sp.r); }
-    if (vpre) vpre.addEventListener('click', () => { if (vkp?.checked) { vkp.checked = false; vkp.dispatchEvent(new Event('change', {bubbles: true})); } }, true);
+    // the preset buttons now live outside the settings panel, so they set the speed themselves
+    if (vpre) vpre.addEventListener('click', e => { const b = e.target.closest('[data-vs]'); if (!b) return; e.stopPropagation(); setApp(+b.dataset.vs, false); showRates(); });
     sp.r.addEventListener('input', () => setApp(+sp.r.value, false));
     tp.r.addEventListener('input', () => setApp(+tp.r.value, true));
     const fmt = (v, st) => v.toFixed(2) + '×' + (st && Math.abs(v - 1) > 0.004 ? ` · ${Math.log2(v) * 12 >= 0 ? '+' : ''}${(Math.log2(v) * 12).toFixed(1)} st` : '');
@@ -135,6 +136,7 @@
       const s = keep ? 1 : rate, tt = keep ? rate : 1;
       if (document.activeElement !== sp.r) sp.r.value = s; if (document.activeElement !== tp.r) tp.r.value = tt;
       sp.out.textContent = fmt(s, true); tp.out.textContent = fmt(tt, false);
+      vpre?.querySelectorAll('[data-vs]').forEach(b => b.setAttribute('aria-pressed', String(!keep && Math.abs(+b.dataset.vs - rate) < 0.004)));
     };
     vsr?.addEventListener('input', showRates); vkp?.addEventListener('change', showRates); $('audio')?.addEventListener('ratechange', showRates);
     // keep the pitch is off unless you're using the tempo slider
