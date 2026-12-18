@@ -13,7 +13,9 @@
     loop: svg('<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>'),
     versions: svg('<rect x="3" y="7" width="13" height="13" rx="3"/><path d="M8 4h9a4 4 0 0 1 4 4v9"/>'),
     trim: svg('<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.5 20 17M8.2 16.5 20 7"/>'),
-    details: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>')
+    details: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+    share: svg('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'),
+    dl: svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')
   };
 
   const css = `
@@ -75,6 +77,18 @@
 .mvgrp .vpre .chip{all:unset;cursor:pointer;text-align:center;padding:8px 0;border-radius:9px;font:600 12.5px var(--body);color:var(--fg)}
 .mvgrp .vpre .chip.on,.mvgrp .vpre .chip[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
 .mvgrp .vpre .chip:focus-visible{outline:2px solid var(--accent)}
+/* share or download the song at the speed you set: one row at the bottom of the Speed and tempo card */
+.mvgrp .r.spx{flex-wrap:wrap;row-gap:8px}
+.mvgrp .r.spx[hidden]{display:none}
+.mvgrp .spx select{all:unset;cursor:pointer;padding:8px 26px 8px 12px;border-radius:999px;background:var(--chip) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;font:600 13px var(--body);color:var(--fg)}
+.mvgrp .spx .popbtn{padding:8px 12px;border-radius:999px;background:var(--chip);font:600 13px var(--body);color:var(--fg);gap:4px}
+.mvgrp .spx .ib{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--fg);flex:none}
+.mvgrp .spx .ib.pri{background:var(--fg);color:var(--bg)}
+.mvgrp .spx .ib svg{width:20px;height:20px}
+.mvgrp .spx .ib:hover{background:var(--accent-soft);color:var(--fg)}
+.mvgrp .spx .ib:focus-visible,.mvgrp .spx select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mvgrp .spx .ib:disabled{opacity:.45;cursor:default}
+.mvgrp .spx #vxst{flex-basis:100%;color:var(--muted);font-size:12.5px}
 .mvgrp input[type=range]{width:100%;accent-color:var(--accent)}
 .mvgrp select{flex:none;max-width:55%;background:var(--chip);color:var(--fg);border:0;border-radius:10px;padding:9px 12px;font:500 14px var(--body)}
 .pextra.mvset .kbh{color:var(--muted);font-size:12px;padding:0 4px}
@@ -142,7 +156,27 @@
     // keep the pitch is off unless you're using the tempo slider
     if (vkp?.checked && Math.abs(parseFloat(vsr?.value || '1') - 1) < 0.004) setApp(1, false);
     setTimeout(showRates, 0);
-    const playback = grp('Speed and tempo', [sp.box, tp.box]);
+    // Share or download the song at this speed (the app's "Export at this speed" bar, rebuilt to match)
+    const vx = $('vxbar'), vfmt = $('vxfmt'), vdl = $('vxdl'), vsend = $('vxsend'), vst = $('vxst');
+    let spx = null;
+    if (vx && vfmt && vdl && vsend) {
+      const what = document.createElement('span');
+      spx = document.createElement('div'); spx.className = 'r spx';
+      vfmt.options[0].textContent = 'MP3'; if (vfmt.options[1]) vfmt.options[1].textContent = 'WAV';
+      vfmt.title = 'MP3 320 is small and attaches to email. WAV is full quality.';
+      vdl.className = 'ib'; vdl.innerHTML = IC.dl; vdl.title = 'Download at this speed'; vdl.setAttribute('aria-label', 'Download at this speed');
+      vsend.className = 'ib pri'; vsend.innerHTML = IC.share; vsend.title = 'Share at this speed'; vsend.setAttribute('aria-label', 'Share at this speed');
+      const pop = vfmt.nextElementSibling?.classList.contains('popbtn') ? vfmt.nextElementSibling : null;   // the app's pop-up button for the picker
+      spx.append(what, vfmt); if (pop) spx.append(pop); spx.append(vdl, vsend); if (vst) spx.append(vst);
+      const paint = () => {
+        const rate = parseFloat(vsr?.value || '1'), keep = !!vkp?.checked;
+        spx.hidden = Math.abs(rate - 1) < 0.004;
+        what.innerHTML = `Share at ${rate.toFixed(2)}×<small>${keep ? 'Same pitch' : 'Pitch follows the speed'}, saved as a new version</small>`;
+      };
+      vsr?.addEventListener('input', paint); vkp?.addEventListener('change', paint); $('audio')?.addEventListener('ratechange', paint); paint();
+      vx.remove();
+    }
+    const playback = grp('Speed and tempo', spx ? [sp.box, tp.box, spx] : [sp.box, tp.box]);
     playback.id = 'npg-speed'; playback.classList.add('npspeed');
     // Versions
     const vr = row('', textSpan('Jump to another version', 'Same spot in the song'), cmp);
