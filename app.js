@@ -1232,7 +1232,10 @@ function buildClientsModel() {
       name: e.title,
       // a bounce copied into Drive today keeps its real date: Drive's "modified" is the file's own date,
       // "created" is when it was uploaded, so use whichever is earlier
-      date: [e.createdTime, e.modifiedTime].filter(Boolean).sort()[0]?.slice(0, 16) || "",
+      date:
+        (manifest.get("file:" + String(e.title).toLowerCase() + ":" + (+e.fileSize || "")) || {}).bounced?.slice(0, 16) ||
+        [e.createdTime, e.modifiedTime].filter(Boolean).sort()[0]?.slice(0, 16) ||
+        "",
       id: e.id,
       size: +e.fileSize || 0,
       md5: e.md5 || "",
@@ -2875,6 +2878,10 @@ async function loadIndex() {
           );
           if (t.vault_key) {
             manifest.set(t.vault_key, t);
+          }
+          if (t.vault_file && t.bounced) {
+            // by file name + size too, so the same file seen through a Drive search gets its real bounce date
+            manifest.set("file:" + t.vault_file.toLowerCase() + ":" + (t.size || ""), t);
           }
         } catch (e) {}
       }
