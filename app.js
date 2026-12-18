@@ -1137,13 +1137,22 @@ function canonArtist(e) {
   }
   return e;
 }
+// Which client a session belongs to, from where it's kept:
+//   ".../PT Clients Sessions/<client>/...", ".../Basement Sounds Pro Tools Archive/<client>/...",
+//   ".../J9 Sessions Archive/<client>/...", ".../Logic Project Archives (HD)/<client>/...".
+// Folders named after Maj himself are his own songs, not a client.
 const clientFolder = (e) => {
-  const t = String(e || "").match(/clients?\s*sessions?\s*\/([^/]+)/i);
-  if (t) {
-    return t[1].trim();
-  } else {
+  const s = String(e || "");
+  const t =
+    s.match(/clients?\s*sessions?\s*\/([^/]+)/i) ||
+    s.match(/(?:pro\s*tools|sessions?)\s+archives?\s*\/([^/]+)/i) ||
+    s.match(/logic\s+project\s+archives?[^/]*\/([^/]+)/i) ||
+    s.match(/\barchive\s*\/([^/]+)/i);
+  const name = t ? t[1].trim() : "";
+  if (!name || /^(lil\s*)?maj\b|^majbook|archive|templates?$/i.test(name)) {
     return "";
   }
+  return name;
 };
 function buildClientsModel() {
   songs = new Map();
