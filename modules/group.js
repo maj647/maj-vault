@@ -73,6 +73,9 @@
         for (const b of pre) { if (!MON.test(b.slice(a.length))) link(role + '|' + a, role + '|' + b); }
         if (titleWords(a).length >= 2) for (const b of suf) { if (!MON.test(b.slice(0, -a.length))) link(role + '|' + a, role + '|' + b); }
       }
+      // iTunes-style track numbers: "01 maj lost in lies" is "maj lost in lies"
+      const byKey = new Set(ks);
+      for (const k of ks) { const m = k.match(/^0?\d{1,2} (.{4,})$/); if (m && byKey.has(m[1])) link(role + '|' + m[1], role + '|' + k); }
       // typos: long names one or two letters apart ("gonz lez" / "gonza lez")
       const long = ks.filter(k => k.length >= 14 && hasTitle(k));
       for (let i = 0; i < long.length; i++) for (let j = i + 1; j < long.length; j++) {

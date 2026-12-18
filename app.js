@@ -1230,7 +1230,9 @@ function buildClientsModel() {
     a({
       src: "D",
       name: e.title,
-      date: (e.createdTime || e.modifiedTime || "").slice(0, 16),
+      // a bounce copied into Drive today keeps its real date: Drive's "modified" is the file's own date,
+      // "created" is when it was uploaded, so use whichever is earlier
+      date: [e.createdTime, e.modifiedTime].filter(Boolean).sort()[0]?.slice(0, 16) || "",
       id: e.id,
       size: +e.fileSize || 0,
       md5: e.md5 || "",
