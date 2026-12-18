@@ -63,7 +63,7 @@
   function place(){
     build();
     const acts = $('npacts'), cv = $('viz');
-    const where = acts && acts.isConnected && acts.offsetParent ? acts : cv;
+    const sp = $('npg-speed'), where = sp && sp.isConnected && sp.offsetParent ? sp : acts && acts.isConnected && acts.offsetParent ? acts : cv;
     if (where && panel.previousElementSibling !== where) where.after(panel);
     if (cv) cv.hidden = true;
   }

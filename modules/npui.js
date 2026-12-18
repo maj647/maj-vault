@@ -19,7 +19,8 @@
   const css = `
 /* ---------- full-screen order: record, title, waveform, controls, buttons, comments, settings ---------- */
 .dock.np .npgrab{order:0}.dock.np .npart{order:1}.dock.np .seek{order:2}.dock.np #ptrimrow{order:3}
-.dock.np .prow{order:4}.dock.np #npacts{order:5}.dock.np #mvcf{order:6}.dock.np #mvclist{order:7}.dock.np .pextra{order:8}
+.dock.np .prow{order:4}.dock.np #npacts{order:5}.dock.np .npspeed{order:5;margin:4px 0 0}
+.dock:not(.np) .npspeed{display:none}.dock.np #mvcf{order:6}.dock.np #mvclist{order:7}.dock.np .pextra{order:8}
 .dock.np .player{gap:10px!important}
 /* waveform full width, times underneath in the corners */
 .dock.np .seek{display:grid!important;grid-template-columns:1fr 1fr!important;grid-template-areas:"bar bar" "cur dur";row-gap:4px!important;column-gap:0!important}
@@ -106,21 +107,51 @@
     const pla = $('pla'), plb = $('plb'), plx = $('plx'), plt = $('plt'), mail = px.querySelector('[data-mailnotes]'), copy = px.querySelector('[data-copynotes]');
     const pick = $('pick'), pickL = px.querySelector('label[for="pick"]'), viz = $('vizbtn'), dl = $('pdl'), kbh = px.querySelector('.kbh'), cv = $('viz');
     const keep = [$('pmkt'), $('pmka'), $('pmkl'), $('paccord')?.closest('label')];
-    // Playback
-    const spd = document.createElement('div'); spd.className = 'r spd';
-    const top = document.createElement('div'); top.className = 'top'; top.append(textSpan('Speed', 'Slower is lower, faster is higher, like a tape'), vso);
-    spd.append(top, vpre, vsr);
-    if (vpre) { const n = vpre.querySelector('[data-vs="1"]'); if (n) n.textContent = '1×'; }
-    const playback = grp('Playback', [switchRow('Play the next song by itself', 'When this one ends', auto), spd, switchRow('Keep the pitch', 'Change speed without changing how high it sounds', pitch)]);
-    playback.id = 'npg-speed';
+    // Speed and tempo, two simple sliders.
+    //   Speed = varispeed: slower is lower, faster is higher, like a tape (the default).
+    //   Tempo = slower or faster at the same pitch.
+    // The app has one rate plus a "keep the pitch" flag, so moving one slider puts the other back to 1×.
+    const vkp = pitch;
+    const setApp = (rate, keep) => {
+      if (vkp && vkp.checked !== keep) { vkp.checked = keep; vkp.dispatchEvent(new Event('change', {bubbles: true})); }
+      if (vsr) { vsr.value = rate; vsr.dispatchEvent(new Event('input', {bubbles: true})); }
+    };
+    const slider = (label, sub, cls) => {
+      const box = document.createElement('div'); box.className = 'r spd ' + cls;
+      const top = document.createElement('div'); top.className = 'top';
+      const out = document.createElement('output'); top.append(textSpan(label, sub), out);
+      const r = document.createElement('input'); r.type = 'range'; r.min = '0.5'; r.max = '1.5'; r.step = '0.01'; r.value = '1'; r.setAttribute('aria-label', label);
+      box.append(top, r); return {box, out, r};
+    };
+    const sp = slider('Speed', 'Slower is lower, faster is higher, like a tape', 'sp');
+    const tp = slider('Tempo', 'Slower or faster, same pitch', 'tp');
+    if (vpre) { const n = vpre.querySelector('[data-vs="1"]'); if (n) n.textContent = '1×'; sp.box.insertBefore(vpre, sp.r); }
+    if (vpre) vpre.addEventListener('click', () => { if (vkp?.checked) { vkp.checked = false; vkp.dispatchEvent(new Event('change', {bubbles: true})); } }, true);
+    sp.r.addEventListener('input', () => setApp(+sp.r.value, false));
+    tp.r.addEventListener('input', () => setApp(+tp.r.value, true));
+    const fmt = (v, st) => v.toFixed(2) + '×' + (st && Math.abs(v - 1) > 0.004 ? ` · ${Math.log2(v) * 12 >= 0 ? '+' : ''}${(Math.log2(v) * 12).toFixed(1)} st` : '');
+    const showRates = () => {
+      const rate = parseFloat(vsr?.value || '1'), keep = !!vkp?.checked;
+      const s = keep ? 1 : rate, tt = keep ? rate : 1;
+      if (document.activeElement !== sp.r) sp.r.value = s; if (document.activeElement !== tp.r) tp.r.value = tt;
+      sp.out.textContent = fmt(s, true); tp.out.textContent = fmt(tt, false);
+    };
+    vsr?.addEventListener('input', showRates); vkp?.addEventListener('change', showRates); $('audio')?.addEventListener('ratechange', showRates);
+    // keep the pitch is off unless you're using the tempo slider
+    if (vkp?.checked && Math.abs(parseFloat(vsr?.value || '1') - 1) < 0.004) setApp(1, false);
+    setTimeout(showRates, 0);
+    const playback = grp('Speed and tempo', [sp.box, tp.box]);
+    playback.id = 'npg-speed'; playback.classList.add('npspeed');
     // Versions
     const vr = row('', textSpan('Jump to another version', 'Same spot in the song'), cmp);
-    const one = () => { const n = cmp ? cmp.options.length : 0, s = vr.querySelector('small'); if (s) s.textContent = n > 1 ? 'Same spot in the song' : 'This song has only one version so far'; if (cmp) cmp.hidden = n <= 1; };
-    if (cmp) new MutationObserver(one).observe(cmp, {childList: true}); setTimeout(one, 0);
     const versions = grp('Versions', [vr]); versions.id = 'npg-versions';
+    // only there when the song has more than one version to jump to
+    const one = () => { const n = cmp ? cmp.options.length : 0; versions.hidden = n <= 1; const b = $('npacts')?.querySelector('[data-a=versions]'); if (b) b.hidden = n <= 1; };
+    if (cmp) new MutationObserver(one).observe(cmp, {childList: true}); setTimeout(one, 0);
     // Loop
-    T(pla, 'Start here'); T(plb, 'End here'); T(plx, 'Stop looping');
-    const loop = grp('Loop a part', [row('btns', pla, plb, plx, plt)]); loop.id = 'npg-loop';
+    T(pla, 'Start here'); T(plb, 'End here'); T(plx, 'Stop');
+    const loop = grp('Loop a part', [row('btns', pla, plb, plx)]); loop.id = 'npg-loop';
+    if (plt) keep.push(plt);
     // Notes
     T(mail, 'Email my comments'); T(copy, 'Copy my comments');
     const notes = grp('Share comments', [row('btns', mail, copy)]);
@@ -129,14 +160,29 @@
     T(viz, 'Moving bars'); T(dl, 'Download');
     const more = grp('More', [row('btns', pickL, viz, dl)]);
     const hold = document.createElement('div'); hold.hidden = true; for (const k of keep) if (k) hold.append(k); if (pick) hold.append(pick);
+    if (auto) hold.append(auto); if (vkp) hold.append(vkp); if (vsr) hold.append(vsr); if (vso) hold.append(vso);   // the app still drives these
     px.innerHTML = ''; px.classList.add('mvset');
-    px.append(playback, versions, loop, notes, more);
+    px.append(versions, loop, notes, more);
+    // speed and tempo sit right under the song buttons, before the meters
+    const placeSpeed = () => { const a = $('npacts'); if (a && playback.previousElementSibling !== a) a.after(playback); };
+    placeSpeed(); setInterval(placeSpeed, 1500);
+    globalAutoplay(auto);
     if (kbh) { T(kbh, 'Keyboard: Space plays · arrows skip 10 s · N and P change song · V next version · L loop'); px.append(kbh); }
     if (cv) px.append(cv);
     px.append(hold);
     // keep the speed choice highlighted
     const mark = () => { const r = parseFloat(vsr?.value || '1'); vpre?.querySelectorAll('[data-vs]').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.vs - r) < 0.004))); };
     vsr?.addEventListener('input', mark); vpre?.addEventListener('click', () => setTimeout(mark, 30)); $('audio')?.addEventListener('ratechange', mark); mark();
+  }
+
+  // "Play the next song" is one setting for the whole app (on unless you turn it off), in the tools menu
+  function globalAutoplay(auto){
+    if (!auto || $('mvauto')) return;
+    const st = $('status'); if (!st) return;
+    const b = document.createElement('button'); b.id = 'mvauto'; b.type = 'button'; b.className = 'kbd'; b.setAttribute('role', 'switch');
+    const paint = () => { b.setAttribute('aria-checked', String(auto.checked)); b.textContent = 'Play next song: ' + (auto.checked ? 'On' : 'Off'); };
+    b.onclick = () => { auto.checked = !auto.checked; auto.dispatchEvent(new Event('change', {bubbles: true})); paint(); };
+    st.append(b); paint();
   }
 
   function actions(){
