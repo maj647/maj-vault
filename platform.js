@@ -505,11 +505,13 @@
   async function L(e, t, n, a) {
     e.rows = e.rows || [];
     e.ids = e.ids || [];
-    const i = e.swept || a || "2015-01-01";
+    // v2: earlier scans skipped emails that failed to load (Gmail throttles big scans) and never went back.
+    // Look through everything once more, and from now on keep failed emails in e.retry for the next scan.
+    const i = (e.v2 && e.swept) || a || "2015-01-01";
     const s = `has:attachment after:${new Date(new Date(i).getTime() - 86400000).toISOString().slice(0, 10).replace(/-/g, "/")} (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac)`;
     const r = [];
     let c;
-    const l = !e.swept;
+    const l = !e.swept || !e.v2;
     const d = n ? ` (${n})` : "";
     for (let e = 0; e < (l ? 80 : 6); e++) {
       const e = await t(`${o}/messages?q=${encodeURIComponent(s)}&maxResults=100${c ? "&pageToken=" + c : ""}`);
@@ -523,7 +525,8 @@
       }
     }
     const m = new Set(e.ids);
-    const p = r.filter((e) => !m.has(e));
+    const p = [...new Set([...r, ...(e.retry || [])])].filter((e) => !m.has(e));
+    const failed = [];
     const u = n ? encodeURIComponent(n) : "0";
     for (let n = 0; n < p.length; n += 10) {
       await Promise.all(
@@ -567,7 +570,9 @@
               });
             }
             m.add(n);
-          } catch (e) {}
+          } catch (e) {
+            failed.push(n);
+          }
         }),
       );
       if (p.length > 30) {
@@ -577,6 +582,8 @@
     P(null);
     if (p.length || l) {
       e.ids = [...m];
+      e.retry = failed.slice(0, 5000);
+      e.v2 = true;
       e.swept = new Date().toISOString().slice(0, 10);
       clearTimeout(B);
       B = setTimeout(() => window.MV.putIndexJSON("catalog.json", q).catch(() => {}), 1500);
