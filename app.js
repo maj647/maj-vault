@@ -163,6 +163,21 @@ function songKey(e) {
   }
   return t;
 }
+// A session saved under a longer name than its song ("Honcho - Nails N Flight vivid edit dec 19") files under the
+// song its own bounces are named after ("Honcho - Nails N Flight mix 2.mp3"), so it joins the emailed versions.
+const keyOfName = (n) => {
+  const a = splitArtists(n);
+  return songKey(a ? a.rest : n) || songKey(n);
+};
+function sessKeyName(e) {
+  const own = keyOfName(e.name || "");
+  const bs = (e.bounces || []).map((b) => ({ b, k: keyOfName(b) })).filter((x) => x.k);
+  if (!own || bs.some((x) => x.k === own)) {
+    return "";
+  }
+  const m = bs.filter((x) => own.startsWith(x.k + " ")).sort((x, y) => y.k.length - x.k.length)[0];
+  return m ? m.b : "";
+}
 function speedInfo(e) {
   const t = String(e || "")
     .toLowerCase()
@@ -1263,6 +1278,7 @@ function buildClientsModel() {
       v: {
         src: "S",
         name: a + (/logic/i.test(e.app || "") ? ".logicx" : ".ptx"),
+        keyName: sessKeyName(e),
         date: e.modified,
         path: e.file,
         session: e.folder,
@@ -1680,9 +1696,9 @@ function buildClientsModel() {
             ? x(akeyOf(e.artist))
             : ""
         : (t === "other" ? "other:" + e.kind + ":" : "") + e.batchKey;
-    const a = splitArtists(e.v.name);
-    const n =
-      t + "|" + (s ? s + "|" : "") + (songKey(a ? a.rest : e.v.name) || songKey(e.v.name) || e.v.name.toLowerCase());
+    const kn = e.v.keyName || e.v.name;
+    const a = splitArtists(kn);
+    const n = t + "|" + (s ? s + "|" : "") + (songKey(a ? a.rest : kn) || songKey(kn) || kn.toLowerCase());
     if (!songs.has(n)) {
       songs.set(n, {
         role: t,

@@ -2,7 +2,7 @@
  * Maj Vault service worker. Copyright (c) 2026 Adil Majarali. All rights reserved.
  * Streams Drive audio with seeking (adds your sign-in) and keeps the app shell for instant, offline opening.
  */
-const SHELL = "mv-shell-dbc0477f9c",
+const SHELL = "mv-shell-14cd0af0cb",
   FILES = [
     "./",
     "index.html",
