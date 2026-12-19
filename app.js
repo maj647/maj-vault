@@ -1698,7 +1698,11 @@ function buildClientsModel() {
         : (t === "other" ? "other:" + e.kind + ":" : "") + e.batchKey;
     const kn = e.v.keyName || e.v.name;
     const a = splitArtists(kn);
-    const n = t + "|" + (s ? s + "|" : "") + (songKey(a ? a.rest : kn) || songKey(kn) || kn.toLowerCase());
+    let sk = songKey(a ? a.rest : kn) || songKey(kn) || kn.toLowerCase();
+    if (CLIENTS && / maj$/.test(sk) && sk.length > 7) {
+      sk = sk.slice(0, -4);   // "Nails N Flight mix 3 maj": "maj" is the engineer tag on a client's song
+    }
+    const n = t + "|" + (s ? s + "|" : "") + sk;
     if (!songs.has(n)) {
       songs.set(n, {
         role: t,
