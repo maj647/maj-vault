@@ -5663,7 +5663,7 @@ function organiser(e, t) {
   const i = (stemReq.get(e) || []).slice().reverse();
   const r = i.find((e) => e.state === "done" && e.base && stemFiles.get(e.base));
   const l = i.find((e) => e.state !== "done" && e.state !== "error");
-  return `<div class="org2" data-org="${esc(e)}" data-artdrop="song:${esc(e)}">\n    <span class="o2art">${o}<button type="button" class="o2artb" data-more aria-label="Artwork" title="Artwork">${artHTML(n, e, a[0], t.plate || t.title, "sm")}</button></span>\n    <div class="o2chips">${quickOrg(e)}</div>\n    <div class="o2tools">\n      ${CLIENTS ? "" : `<button class="ib" type="button" data-studiok="${esc(e)}" title="Open in Studio" aria-label="Open in Studio">${IC_STUDIO}</button>`}\n      ${CLIENTS ? "" : `<button class="ib${r ? " on" : ""}${l ? " busy" : ""}" type="button" data-stemsk="${esc(e)}" title="${r ? "Stems and mixer" : l ? "Splitting stems…" : "Split into stems"}" aria-label="Stems">${ICON.stems}</button>`}\n      ${lyrLines(e, t) ? `<button class="ib" type="button" data-lfull="${esc(e)}" title="Full-screen lyrics" aria-label="Full-screen lyrics">${ICON.lyr}</button>` : ""}\n    </div></div>`;
+  return `<div class="org2" data-org="${esc(e)}" data-artdrop="song:${esc(e)}">\n    <span class="o2art">${o}<button type="button" class="o2artb" data-more aria-label="Artwork" title="Artwork">${artHTML(n, e, a[0], t.plate || t.title, "sm")}</button></span>\n    <div class="o2chips">${quickOrg(e)}</div>\n    <div class="o2tools">\n      <button class="ib" type="button" data-studiok="${esc(e)}" title="Open in Studio" aria-label="Open in Studio">${IC_STUDIO}</button>\n      ${CLIENTS ? "" : `<button class="ib${r ? " on" : ""}${l ? " busy" : ""}" type="button" data-stemsk="${esc(e)}" title="${r ? "Stems and mixer" : l ? "Splitting stems…" : "Split into stems"}" aria-label="Stems">${ICON.stems}</button>`}\n      ${lyrLines(e, t) ? `<button class="ib" type="button" data-lfull="${esc(e)}" title="Full-screen lyrics" aria-label="Full-screen lyrics">${ICON.lyr}</button>` : ""}\n    </div></div>`;
 }
 function detail(e, t) {
   const s = stab.get(e) || "versions";
@@ -5983,7 +5983,7 @@ function verIcons(e, t, s, a, n, o) {
   if (!CLIENTS && o) {
     r.push(ib("pen", "Name this version", 'data-act="vname"'));
   }
-  if (!CLIENTS && i) {
+  if (i) {
     r.push(
       `<button class="ib${stSessOf(e, s) ? " on" : ""}" type="button" data-act="studio" aria-label="${stSessOf(e, s) ? "Open the Studio session that made this" : "Open this version in Studio"}" title="${stSessOf(e, s) ? "Open the Studio session that made this" : "Open this version in Studio"}">${IC_STUDIO}</button>`,
     );
@@ -7974,7 +7974,7 @@ document.addEventListener("click", (e) => {
     const s = beatFor(t);
     const a = (noteOf(e)?.credits || []).slice(0, 3);
     $("npart").innerHTML =
-      `${artHTML(songArt(e, t), e, moodsOf(e, t)[0], t.plate || t.title, "npcover")}<button type="button" class="nptitle" data-npinfo title="Open this song’s details">${esc(t.plate || t.title)}<span class="npinfo" aria-hidden="true">${ICON.info}</span></button>${quickOrg(e)}${CLIENTS ? "" : `<button type="button" class="npstudio" data-studiok="${esc(e)}" data-studiov="${esc(nowV ? vid(nowV) : "")}">${IC_STUDIO}<span>Studio</span></button>`}<div class="npsub">${esc(nowV ? versionLabel(nowV.name) + " · " + fmtD(nowV.date) : "")}${s && s.beat ? " · beat: " + esc(s.beat_name || s.beat) : ""}</div>${npDates(e, t)}${a.length ? `<div class="npsub">${a.map((e) => esc(e.role + ": " + (e.name || nick(e.who) || e.who))).join(" · ")}</div>` : ""}`;
+      `${artHTML(songArt(e, t), e, moodsOf(e, t)[0], t.plate || t.title, "npcover")}<button type="button" class="nptitle" data-npinfo title="Open this song’s details">${esc(t.plate || t.title)}<span class="npinfo" aria-hidden="true">${ICON.info}</span></button>${quickOrg(e)}<button type="button" class="npstudio" data-studiok="${esc(e)}" data-studiov="${esc(nowV ? vid(nowV) : "")}">${IC_STUDIO}<span>Studio</span></button><div class="npsub">${esc(nowV ? versionLabel(nowV.name) + " · " + fmtD(nowV.date) : "")}${s && s.beat ? " · beat: " + esc(s.beat_name || s.beat) : ""}</div>${npDates(e, t)}${a.length ? `<div class="npsub">${a.map((e) => esc(e.role + ": " + (e.name || nick(e.who) || e.who))).join(" · ")}</div>` : ""}`;
   }
   $("dock").addEventListener(
     "touchstart",
@@ -16027,6 +16027,141 @@ async function stSaveSource(e, t) {
     saveBlob(e.name, s, t);
   }
 }
+// Samples from a link: the Studio asks the Mac (through the Drive _queue, like stems) to get the sound of an
+// Instagram, TikTok, YouTube or Snapchat link. The Mac saves it as a WAV in <Vault>/Samples and answers in
+// l<id>.link.status; the clip then lands on the chosen track at the playhead. Public links only.
+const LINK_HOSTS = /(^|\.)(instagram\.com|instagr\.am|tiktok\.com|youtube\.com|youtu\.be|snapchat\.com)$/i;
+function linkSite(u) {
+  try {
+    const h = new URL(u).hostname;
+    return /insta/i.test(h) ? "Instagram" : /tiktok/i.test(h) ? "TikTok" : /you/i.test(h) ? "YouTube" : "Snapchat";
+  } catch (e) {
+    return "";
+  }
+}
+function linkOk(u) {
+  try {
+    const x = new URL(u);
+    return x.protocol === "https:" && LINK_HOSTS.test(x.hostname) && u.length < 2000;
+  } catch (e) {
+    return false;
+  }
+}
+async function readDriveJson(id) {
+  const t = await mcp.callTool(DRIVE, "download_file_content", { fileId: id }, { cache: false });
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.payload?.content || ""), (e) => e.charCodeAt(0))));
+}
+async function driveFind(q) {
+  const r = await mcp.callTool(DRIVE, "search_files", { query: q, pageSize: 10, excludeContentSnippets: true }, { cache: false });
+  return r.payload?.files || [];
+}
+async function stPickSample(anchor, trackId) {
+  if (!mcp) {
+    toast("Sign in first.");
+    return;
+  }
+  const pos = ST.pos;
+  try {
+    const dir = (await driveFind(`parentId = '${D.vault.root}' and title = 'Samples'`))[0];
+    const files = dir
+      ? (await search(`parentId = '${dir.id}' and mimeType contains 'audio'`)).sort((a, b) =>
+          String(b.createdTime || b.modifiedTime || "").localeCompare(String(a.createdTime || a.modifiedTime || "")),
+        )
+      : [];
+    if (!files.length) {
+      toast("No samples yet. Use “From a link…” to grab one.");
+      return;
+    }
+    popMenu(
+      anchor,
+      [{ head: "Samples" }, ...files.slice(0, 60).map((f) => ({ label: f.title.replace(/\.[^.]+$/, ""), value: { kind: "v", id: f.id, name: f.title } }))],
+      (s) => stAddSource(s.value, trackId, pos).catch((e) => toast("Couldn’t load it: " + (e?.message || e))),
+      { title: "Samples" },
+    );
+  } catch (e) {
+    toast("Couldn’t list your samples: " + (e?.message || e?.code || e));
+  }
+}
+async function stFromLink(trackId) {
+  if (!mcp) {
+    toast("Sign in first.");
+    return;
+  }
+  let url = await askText("Paste a link from Instagram, TikTok, YouTube or Snapchat");
+  if (!url) {
+    return;
+  }
+  url = url.trim().split(/\s+/).find((w) => /^https?:\/\//i.test(w)) || url.trim();
+  if (/^http:\/\//i.test(url)) {
+    url = "https://" + url.slice(7);
+  }
+  if (!linkOk(url)) {
+    toast("That isn’t an Instagram, TikTok, YouTube or Snapchat link. Copy the link from the app’s Share button and paste it here.");
+    return;
+  }
+  const pos = ST.pos;
+  const msgEl = $("studiodlg").querySelector(".stmsg");
+  const say = (m) => {
+    msgEl.hidden = !m;
+    msgEl.textContent = m || "";
+  };
+  const site = linkSite(url);
+  const id = "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  try {
+    say(`Sending the ${site} link to ${macName()}…`);
+    const q = await getQueueFolder(true);
+    const body = JSON.stringify({ id, url, app: CLIENTS ? "clients" : "vault", fmt: "wav", at: new Date().toISOString().slice(0, 16) });
+    await mcp.callTool(
+      DRIVE,
+      "create_file",
+      {
+        title: id + ".link",
+        parentId: q,
+        contentMimeType: "application/json",
+        disableConversionToGoogleType: true,
+        base64Content: btoa(unescape(encodeURIComponent(body))),
+      },
+      { cache: false },
+    );
+    say(`Waiting for ${macName()} to get the sound from ${site}…`);
+    const until = Date.now() + 5 * 60000;
+    let st = null;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 3000));
+      if (!$("studiodlg").open) {
+        toast(`Still getting the ${site} sound. Open the Studio again in a minute: it’ll be in Samples.`);
+        return;
+      }
+      const f = (await driveFind(`parentId = '${q}' and title = '${id}.link.status'`))[0];
+      if (!f) {
+        continue;
+      }
+      st = await readDriveJson(f.id).catch(() => null);
+      if (!st) {
+        continue;
+      }
+      if (st.state === "error") {
+        throw { message: st.message || "it didn’t work" };
+      }
+      if (st.state === "done" && st.name) {
+        const file = (await driveFind(`title = '${st.name.replace(/'/g, "\\'")}' and mimeType contains 'audio'`))[0];
+        if (file) {
+          say("");
+          await stAddSource({ kind: "v", id: file.id, name: st.name }, trackId, pos);
+          toast(`Added “${st.title || st.name}” at ${stMM(pos)}. Drag it anywhere, then Save as new version.`);
+          return;
+        }
+        say(`Got it. Waiting for Google Drive to finish uploading “${st.title || st.name}”…`);
+        continue;
+      }
+      say(st.message || `Getting the sound from ${site}…`);
+    }
+    throw { message: `${macName()} didn’t answer in 5 minutes. Is it on and is Maj Vault running there?` };
+  } catch (e) {
+    say("");
+    toast("Couldn’t get that sound: " + (e?.message || e?.code || e));
+  }
+}
 function stPickVault(e, t) {
   const s = songs
     .get(ST.proj.k)
@@ -16061,6 +16196,17 @@ function stPickVault(e, t) {
         add: true,
       },
       {
+        label: "From a link…",
+        note: "Instagram, TikTok, YouTube or Snapchat. " + macName() + " grabs the sound as WAV",
+        value: "link",
+        add: true,
+      },
+      {
+        label: "Samples you grabbed…",
+        note: "Sounds you got from links before",
+        value: "samples",
+      },
+      {
         label: "Videos convert to: " + (stImpFmt() === "wav" ? "WAV (switch to MP3)" : "MP3 320 (switch to WAV)"),
         value: "fmt",
       },
@@ -16091,6 +16237,10 @@ function stPickVault(e, t) {
     (s) => {
       if (s.value === "up") {
         stUpload(t);
+      } else if (s.value === "link") {
+        stFromLink(t);
+      } else if (s.value === "samples") {
+        stPickSample(e, t);
       } else if (s.value === "fmt") {
         try {
           localStorage.setItem("mv-st-fmt", stImpFmt() === "wav" ? "mp3" : "wav");
@@ -18702,7 +18852,7 @@ function stSyncRows() {
   });
 }
 function studioCard(e, t) {
-  if (CLIENTS || !t.versions.some(playable)) {
+  if (!t.versions.some(playable)) {
     return "";
   }
   let s = false;

@@ -1754,6 +1754,11 @@
               };
               await H("clients-profile.json", o);
             }
+            if (!o.vault.songs) {
+              // Studio versions saved from Maj Clients go here, one folder per song (made once)
+              o.vault.songs = await F("Songs", o.vault.root);
+              await H("clients-profile.json", o);
+            }
             E = {
               clients: true,
               since: o.since || "2015-01-01",
@@ -1813,6 +1818,7 @@
                 root: o.vault.root,
                 index: a,
                 own: o.vault.index,
+                songs: o.vault.songs,
               },
               scan: {},
               lyrgz: "",
