@@ -589,7 +589,14 @@
     }
     let c;
     let reachedEnd = false;
+    let pages = 0;
+    // a short record of each scan, kept in catalog.json, so a scan that stalls can be looked into
+    const note = (extra) => {
+      e.scanLog = [{ at: new Date().toISOString().slice(0, 16), full, since, pages, seen, added, failed: failed.length, ...extra }, ...(e.scanLog || [])].slice(0, 10);
+    };
+    try {
     for (let pg = 0; pg < (full ? 200 : 10); pg++) {
+      pages++;
       const r = await t(`${o}/messages?q=${encodeURIComponent(s)}&maxResults=100${c ? "&pageToken=" + c : ""}`);
       const ids = (r.messages || []).map((x) => x.id);
       seen += ids.length;
@@ -606,16 +613,21 @@
         break;
       }
     }
+    } catch (err) {
+      note({ error: String(err?.message || err?.status || err).slice(0, 200) });
+      P(null);
+      await save();
+      throw err;
+    }
+    note({ end: reachedEnd });
     P(null);
     if (reachedEnd) {
       e.swept = new Date().toISOString().slice(0, 10);   // only move the start date once everything up to now is read
       e.v2 = true;
     }
-    if (added || failed.length || reachedEnd) {
-      e.ids = [...m];
-      clearTimeout(B);
-      B = setTimeout(save, 1500);
-    }
+    e.ids = [...m];
+    clearTimeout(B);
+    B = setTimeout(save, 1500);
     return e.rows;
   }
   const A = {};
