@@ -5,7 +5,7 @@
  * - Streams Drive audio of any size with seeking (passes Range through, adds your sign-in).
  * - Keeps the app shell so it opens instantly, even offline.
  */
-const SHELL = 'mv-cshell-8e81825bcf';
+const SHELL = 'mv-cshell-dc31b8efec';
 const FILES = ['./', 'index.html', '../app.js', '../app.css', '../platform.js', '../modules/group.js', '../modules/crm.js', '../modules/live.js', '../modules/np.js', '../modules/comments.js', '../modules/tidy.js', '../modules/npui.js', '../modules/sheet.js', '../modules/meters.js', '../modules/trim.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];  // shared code lives one folder up
 let token = null, exp = 0;
 

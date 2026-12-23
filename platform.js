@@ -502,38 +502,35 @@
       t?.remove();
     }
   };
+  // Gmail scan, saved as it goes: each page of results is read straight away, progress is written to
+  // catalog.json every 15 seconds, and a scan that's cut off (tab closed, phone asleep) carries on from there
+  // next time instead of starting over. Emails that fail to load are kept in e.retry and tried first next time.
   async function L(e, t, n, a) {
     e.rows = e.rows || [];
     e.ids = e.ids || [];
-    // v2: earlier scans skipped emails that failed to load (Gmail throttles big scans) and never went back.
-    // Look through everything once more, and from now on keep failed emails in e.retry for the next scan.
-    const i = (e.v2 && e.swept) || a || "2015-01-01";
-    const s = `has:attachment after:${new Date(new Date(i).getTime() - 86400000).toISOString().slice(0, 10).replace(/-/g, "/")} (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac)`;
-    const r = [];
-    let c;
-    const l = !e.swept || !e.v2;
+    const full = !e.swept || !e.v2;
+    const since = (e.v2 && e.swept) || a || "2015-01-01";
+    const s = `has:attachment after:${new Date(new Date(since).getTime() - 86400000).toISOString().slice(0, 10).replace(/-/g, "/")} (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac)`;
     const d = n ? ` (${n})` : "";
-    for (let e = 0; e < (l ? 80 : 6); e++) {
-      const e = await t(`${o}/messages?q=${encodeURIComponent(s)}&maxResults=100${c ? "&pageToken=" + c : ""}`);
-      r.push(...(e.messages || []).map((e) => e.id));
-      c = e.nextPageToken;
-      if (l) {
-        P(`Finding songs in Gmail${d}… ${r.length} emails with audio`);
-      }
-      if (!c) {
-        break;
-      }
-    }
-    const m = new Set(e.ids);
-    const p = [...new Set([...r, ...(e.retry || [])])].filter((e) => !m.has(e));
-    const failed = [];
     const u = n ? encodeURIComponent(n) : "0";
-    for (let n = 0; n < p.length; n += 10) {
-      await Promise.all(
-        p.slice(n, n + 10).map(async (n) => {
-          try {
-            const a = await t(`${o}/messages/${n}?format=full&fields=${encodeURIComponent(O)}`);
-            const i = (a.labelIds || []).includes("SENT");
+    const m = new Set(e.ids);
+    const failed = [];
+    let seen = 0;
+    let added = 0;
+    let lastSave = Date.now();
+    const save = () => {
+      e.ids = [...m];
+      e.retry = [...new Set([...(e.retry || []).filter((x) => !m.has(x)), ...failed])].slice(0, 5000);
+      clearTimeout(B);
+      return window.MV.putIndexJSON("catalog.json", q).catch(() => {});
+    };
+    const readMany = async (ids, label) => {
+      for (let k = 0; k < ids.length; k += 10) {
+        await Promise.all(
+          ids.slice(k, k + 10).map(async (n) => {
+            try {
+              const a = await t(`${o}/messages/${n}?format=full&fields=${encodeURIComponent(O)}`);
+              const i = (a.labelIds || []).includes("SENT");
             for (const t of C(a.payload).filter((e) => /\.(mp3|wav|m4a|aif|aiff|flac)$/i.test(e.filename))) {
               e.rows.push({
                 name: t.filename,
@@ -570,23 +567,54 @@
               });
             }
             m.add(n);
-          } catch (e) {
-            failed.push(n);
-          }
-        }),
-      );
-      if (p.length > 30) {
-        P(`Reading emails for songs${d}… ${Math.min(p.length, n + 10)} of ${p.length}`);
+              added++;
+            } catch (e) {
+              failed.push(n);
+            }
+          }),
+        );
+        if (label) {
+          P(label());
+        }
+        if (Date.now() - lastSave > 15000) {
+          lastSave = Date.now();
+          await save();
+        }
+      }
+    };
+    const retry = (e.retry || []).filter((x) => !m.has(x));
+    if (retry.length) {
+      e.retry = [];
+      await readMany(retry, () => `Picking up emails that didn’t load last time${d}…`);
+    }
+    let c;
+    let reachedEnd = false;
+    for (let pg = 0; pg < (full ? 200 : 10); pg++) {
+      const r = await t(`${o}/messages?q=${encodeURIComponent(s)}&maxResults=100${c ? "&pageToken=" + c : ""}`);
+      const ids = (r.messages || []).map((x) => x.id);
+      seen += ids.length;
+      const fresh = ids.filter((x) => !m.has(x));
+      if (full) {
+        P(`Checking Gmail for songs${d}… ${seen} emails looked at, ${added} new`);
+      }
+      if (fresh.length) {
+        await readMany(fresh, full || fresh.length > 30 ? () => `Checking Gmail for songs${d}… ${seen} emails looked at, ${added} new` : null);
+      }
+      c = r.nextPageToken;
+      if (!c) {
+        reachedEnd = true;
+        break;
       }
     }
     P(null);
-    if (p.length || l) {
-      e.ids = [...m];
-      e.retry = failed.slice(0, 5000);
+    if (reachedEnd) {
+      e.swept = new Date().toISOString().slice(0, 10);   // only move the start date once everything up to now is read
       e.v2 = true;
-      e.swept = new Date().toISOString().slice(0, 10);
+    }
+    if (added || failed.length || reachedEnd) {
+      e.ids = [...m];
       clearTimeout(B);
-      B = setTimeout(() => window.MV.putIndexJSON("catalog.json", q).catch(() => {}), 1500);
+      B = setTimeout(save, 1500);
     }
     return e.rows;
   }
