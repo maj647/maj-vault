@@ -1279,6 +1279,7 @@ function buildClientsModel() {
         src: "S",
         name: a + (/logic/i.test(e.app || "") ? ".logicx" : ".ptx"),
         keyName: sessKeyName(e),
+        bounces: (e.bounces || []).slice(0, 12),
         date: e.modified,
         path: e.file,
         session: e.folder,
@@ -12417,19 +12418,47 @@ async function findInGmail(key, song) {
     return;
   }
   gmailLooked.add(key);
-  const a = splitArtists(song.title);
-  const words = VPAT.reduce((s, re) => s.replace(re, " "), String(a ? a.rest : song.title))
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .split(" ")
-    .filter((w) => w.length > 1)
-    .slice(0, 6)
-    .join(" ");
-  if (!words) {
+  // Search words for a name: the song part only (no artist, no "mix 2", "v3", file type...)
+  const wordsOf = (name) => {
+    const a = splitArtists(name);
+    return VPAT.reduce((s, re) => s.replace(re, " "), String(a ? a.rest : name))
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .split(" ")
+      .filter((w) => w.length > 1);
+  };
+  // Try, in order: the names of the bounces the session folder lists, then the song name, then the song name
+  // with extra words dropped from the end ("Nails N Flight vivid edit" -> "Nails Flight"), never under 2 words
+  // (or one long word).
+  const tries = [];
+  const add = (w) => {
+    const q = w.slice(0, 6).join(" ");
+    if (q && !tries.includes(q)) {
+      tries.push(q);
+    }
+  };
+  for (const v of song.versions) {
+    for (const b of v.bounces || []) {
+      add(wordsOf(b));
+    }
+  }
+  const tw = wordsOf(song.title);
+  for (let n = Math.min(tw.length, 6); n >= 1; n--) {
+    if (n >= 2 || (tw[0] || "").length >= 5) {
+      add(tw.slice(0, n));
+    }
+  }
+  if (!tries.length) {
     return;
   }
   toast(`Looking for “${song.title}” in your Gmail…`);
   try {
-    const n = await window.MV.gmailFind(words);
+    let n = 0;
+    for (const q of tries.slice(0, 6)) {
+      n = (await window.MV.gmailFind(q))?.found || 0;
+      if (n) {
+        break;
+      }
+    }
     if (!n) {
       toast(`No emailed copy of “${song.title}” found in Gmail.`);
       return;
@@ -12438,10 +12467,14 @@ async function findInGmail(key, song) {
     gmailRowsUpdate();
     const t = songs.get(key) || [...songs.values()].find((x) => x.title === song.title);
     const v = t && mainVersion(key, t);
-    toast(`Found ${n} emailed version${n > 1 ? "s" : ""} of “${song.title}”.`);
     if (v && playable(v)) {
+      toast(`Found ${n} email${n > 1 ? "s" : ""} with “${song.title}”.`);
       unlockAudio();
       play(v, 0, key);
+    } else {
+      // found, but filed under a differently named song: point to it
+      const other = [...songs.entries()].find(([k, x]) => k !== key && x.versions.some((y) => y.src === "G" && tries.some((q) => q.split(" ").every((w) => y.name.toLowerCase().includes(w.toLowerCase())))));
+      toast(other ? `It’s in Gmail, listed as “${other[1].title}”. Search for that name.` : `Found it in Gmail, but couldn’t match it to this song yet.`);
     }
   } catch (e) {
     gmailLooked.delete(key);

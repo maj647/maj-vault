@@ -1452,16 +1452,17 @@
     // Look one song up in Gmail right now (when it has nothing playable), add what's found to the saved list
     gmailFind: async (words) => {
       if (!E || !q || !words) {
-        return 0;
+        return { added: 0, found: 0 };
       }
       q.rows = q.rows || [];
       const m = new Set(q.ids || []);
       const qs = `has:attachment (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac) ${words}`;
       const r = await v(`${o}/messages?q=${encodeURIComponent(qs)}&maxResults=50`);
       let added = 0;
+      const found = (r.messages || []).length;
       for (const { id } of r.messages || []) {
         if (m.has(id)) {
-          continue;
+          continue;   // already in the saved list
         }
         try {
           const a = await v(`${o}/messages/${id}?format=full&fields=${encodeURIComponent(O)}`);
@@ -1476,7 +1477,7 @@
         clearTimeout(B);
         B = setTimeout(() => window.MV.putIndexJSON("catalog.json", q).catch(() => {}), 500);
       }
-      return added;
+      return { added, found };
     },
     gmailSince: async function (e) {
       if (E) {
