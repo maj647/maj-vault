@@ -505,32 +505,9 @@
   // Gmail scan, saved as it goes: each page of results is read straight away, progress is written to
   // catalog.json every 15 seconds, and a scan that's cut off (tab closed, phone asleep) carries on from there
   // next time instead of starting over. Emails that fail to load are kept in e.retry and tried first next time.
-  async function L(e, t, n, a) {
-    e.rows = e.rows || [];
-    e.ids = e.ids || [];
-    const full = !e.swept || !e.v2;
-    const since = (e.v2 && e.swept) || a || "2015-01-01";
-    const s = `has:attachment after:${new Date(new Date(since).getTime() - 86400000).toISOString().slice(0, 10).replace(/-/g, "/")} (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac)`;
-    const d = n ? ` (${n})` : "";
-    const u = n ? encodeURIComponent(n) : "0";
-    const m = new Set(e.ids);
-    const failed = [];
-    let seen = 0;
-    let added = 0;
-    let lastSave = Date.now();
-    const save = () => {
-      e.ids = [...m];
-      e.retry = [...new Set([...(e.retry || []).filter((x) => !m.has(x)), ...failed])].slice(0, 5000);
-      clearTimeout(B);
-      return window.MV.putIndexJSON("catalog.json", q).catch(() => {});
-    };
-    const readMany = async (ids, label) => {
-      for (let k = 0; k < ids.length; k += 10) {
-        await Promise.all(
-          ids.slice(k, k + 10).map(async (n) => {
-            try {
-              const a = await t(`${o}/messages/${n}?format=full&fields=${encodeURIComponent(O)}`);
-              const i = (a.labelIds || []).includes("SENT");
+  // one email -> catalog rows, one per audio attachment
+  function gmailRowsOf(e, a, u) {
+    const i = (a.labelIds || []).includes("SENT");
             for (const t of C(a.payload).filter((e) => /\.(mp3|wav|m4a|aif|aiff|flac)$/i.test(e.filename))) {
               e.rows.push({
                 name: t.filename,
@@ -566,6 +543,36 @@
                 view: `https://mail.google.com/mail/u/${u}/#all/${a.threadId}`,
               });
             }
+  }
+  async function L(e, t, n, a) {
+    e.rows = e.rows || [];
+    e.ids = e.ids || [];
+    const full = !e.swept || !e.v2;
+    const since = (e.v2 && e.swept) || a || "2015-01-01";
+    const s = `has:attachment after:${new Date(new Date(since).getTime() - 86400000).toISOString().slice(0, 10).replace(/-/g, "/")} (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac)`;
+    const d = n ? ` (${n})` : "";
+    const u = n ? encodeURIComponent(n) : "0";
+    const m = new Set(e.ids);
+    const failed = [];
+    let seen = 0;
+    let added = 0;
+    let lastSave = Date.now();
+    const save = () => {
+      try {
+        window.MV.onGmailRows?.();   // the app shows what's been found so far, without waiting for the end
+      } catch (x) {}
+      e.ids = [...m];
+      e.retry = [...new Set([...(e.retry || []).filter((x) => !m.has(x)), ...failed])].slice(0, 5000);
+      clearTimeout(B);
+      return window.MV.putIndexJSON("catalog.json", q).catch(() => {});
+    };
+    const readMany = async (ids, label) => {
+      for (let k = 0; k < ids.length; k += 10) {
+        await Promise.all(
+          ids.slice(k, k + 10).map(async (n) => {
+            try {
+              const a = await t(`${o}/messages/${n}?format=full&fields=${encodeURIComponent(O)}`);
+              gmailRowsOf(e, a, u);
             m.add(n);
               added++;
             } catch (e) {
@@ -1434,6 +1441,43 @@
         });
       })(e, t),
     sendLimit: 24000000,
+    // Everything the Gmail scans have saved so far, for showing at once (the scan itself may take a while)
+    gmailRowsNow: () =>
+      E && q
+        ? [
+            ...(q.rows || []),
+            ...Object.entries(q.inboxes || {}).flatMap(([e, t]) => (t.rows || []).map((t) => ({ ...t, acct: e }))),
+          ]
+        : null,
+    // Look one song up in Gmail right now (when it has nothing playable), add what's found to the saved list
+    gmailFind: async (words) => {
+      if (!E || !q || !words) {
+        return 0;
+      }
+      q.rows = q.rows || [];
+      const m = new Set(q.ids || []);
+      const qs = `has:attachment (filename:mp3 OR filename:wav OR filename:m4a OR filename:aif OR filename:aiff OR filename:flac) ${words}`;
+      const r = await v(`${o}/messages?q=${encodeURIComponent(qs)}&maxResults=50`);
+      let added = 0;
+      for (const { id } of r.messages || []) {
+        if (m.has(id)) {
+          continue;
+        }
+        try {
+          const a = await v(`${o}/messages/${id}?format=full&fields=${encodeURIComponent(O)}`);
+          const before = q.rows.length;
+          gmailRowsOf(q, a, "0");
+          m.add(id);
+          added += q.rows.length - before;
+        } catch (e) {}
+      }
+      if (added) {
+        q.ids = [...m];
+        clearTimeout(B);
+        B = setTimeout(() => window.MV.putIndexJSON("catalog.json", q).catch(() => {}), 500);
+      }
+      return added;
+    },
     gmailSince: async function (e) {
       if (E) {
         return (async function () {

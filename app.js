@@ -6238,10 +6238,12 @@ $("out").addEventListener("click", (e) => {
       open.clear();
       open.add(s);
     });
-    if (e && nowV !== e) {
+    if (e && playable(e) && nowV !== e) {
       queue = null;
       unlockAudio();
       play(e, 0, s);
+    } else if (!e || !playable(e)) {
+      findInGmail(s, a);
     }
     return;
   }
@@ -12393,7 +12395,68 @@ async function copyInboxSongs() {
 // ====================================================================================================
 // Gmail sweep: finding new songs
 // ====================================================================================================
+// Emails the scans have already saved show at once, and the list updates while a scan is still running
+// (a scan can take minutes, and a phone may pause it), instead of only when it finishes.
+function gmailRowsUpdate() {
+  const e = window.MV?.gmailRowsNow?.();
+  if (!e) {
+    return;
+  }
+  const t = e.length + ":" + (e[e.length - 1]?.mid || "");
+  if (t !== gmailRowsUpdate.sig && e.length >= liveRows.length) {
+    gmailRowsUpdate.sig = t;
+    liveRows = e;
+    buildModel();
+    draw();
+  }
+}
+// A song with nothing playable: look it up in Gmail right now and play what's found
+const gmailLooked = new Set();
+async function findInGmail(key, song) {
+  if (!window.MV?.gmailFind || !song || gmailLooked.has(key) || OFFLINE) {
+    return;
+  }
+  gmailLooked.add(key);
+  const a = splitArtists(song.title);
+  const words = VPAT.reduce((s, re) => s.replace(re, " "), String(a ? a.rest : song.title))
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(" ")
+    .filter((w) => w.length > 1)
+    .slice(0, 6)
+    .join(" ");
+  if (!words) {
+    return;
+  }
+  toast(`Looking for “${song.title}” in your Gmail…`);
+  try {
+    const n = await window.MV.gmailFind(words);
+    if (!n) {
+      toast(`No emailed copy of “${song.title}” found in Gmail.`);
+      return;
+    }
+    gmailRowsUpdate.sig = "";
+    gmailRowsUpdate();
+    const t = songs.get(key) || [...songs.values()].find((x) => x.title === song.title);
+    const v = t && mainVersion(key, t);
+    toast(`Found ${n} emailed version${n > 1 ? "s" : ""} of “${song.title}”.`);
+    if (v && playable(v)) {
+      unlockAudio();
+      play(v, 0, key);
+    }
+  } catch (e) {
+    gmailLooked.delete(key);
+    toast("Couldn’t search Gmail right now. Try again in a minute.");
+  }
+}
 async function sweepGmail() {
+  if (window.MV && !window.MV.onGmailRows) {
+    let tm = 0;
+    window.MV.onGmailRows = () => {
+      clearTimeout(tm);
+      tm = setTimeout(gmailRowsUpdate, 300);
+    };
+    gmailRowsUpdate();
+  }
   if (!OFFLINE && navigator.onLine && window.MV?.gmailSince) {
     try {
       const e = await window.MV.gmailSince(D.swept || "2026-10-19");
