@@ -15712,7 +15712,8 @@ const TRK_DEF = (e) => ({
   echo: 0,
   clips: [],
 });
-const TRK_COL = ["#b4a3ff", "#7fd8ff", "#ffc46b", "#ff8fb8", "#8be3b0", "#f7a072"];
+// Region colours, Logic-style: blue, green, amber, pink, violet, orange
+const TRK_COL = ["#4d8fe0", "#45b07a", "#e0a23a", "#d65c8e", "#8a6fe0", "#e0773d"];
 const srcId = (e) => (e.kind === "u" ? "u:" + e.key : "v:" + (e.id || e.name));
 function stSave() {
   try {
@@ -17245,7 +17246,7 @@ async function monPanel() {
       className: "monpanel",
     });
     t.setAttribute("aria-label", "Monitoring");
-    e.querySelector(".sttop").after(t);
+    e.querySelector(".sthdr").after(t);
     t.addEventListener("click", async (e) => {
       const s = e.target.closest("[data-mon]");
       if (!s) {
@@ -17632,7 +17633,8 @@ async function openStudio(e, t) {
   ST.redo = [];
   ST.sel = null;
   ST.pos = 0;
-  ST.loopR = null;
+  ST.loop = false;
+  ST.loopR = ST.proj.loopR || null;
   ST.bufs.clear();
   ST.peaks.clear();
   revCache.clear();
@@ -17650,8 +17652,12 @@ async function openStudio(e, t) {
   });
   const i = $("studiodlg") || stDialog();
   i.querySelector(".sttitle").textContent = s.plate || s.title;
+  i.querySelectorAll(".stsheet").forEach((x) => (x.hidden = true));
+  i.querySelector("#stloop")?.setAttribute("aria-pressed", "false");
+  stTransport();
   if (!i.open) {
     i.showModal();
+    i.querySelector(".stwrap").focus({ preventScroll: true });   // no focus ring on the first button
   }
   const r = i.querySelector(".stmsg");
   r.hidden = false;
@@ -17712,13 +17718,105 @@ async function openStudio(e, t) {
   }
   stDraw();
 }
+// Studio icons: one stroke style, 24px grid
+const STI = (() => {
+  const S = (d, f) => `<svg viewBox="0 0 24 24" width="20" height="20" ${f ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
+  return {
+    down: S('<path d="M6 9l6 6 6-6"/>'),
+    home: S('<rect x="5" y="5" width="2.4" height="14" rx="1"/><path d="M19 6v12l-9.5-6z"/>', true),
+    back: S('<path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/>', true),
+    fwd: S('<path d="M13 6l7 6-7 6zM4 6l7 6-7 6z"/>', true),
+    end: S('<rect x="16.6" y="5" width="2.4" height="14" rx="1"/><path d="M5 6v12l9.5-6z"/>', true),
+    cycle: S('<path d="M4 12a6 6 0 0 1 6-6h8M15 3l3 3-3 3M20 12a6 6 0 0 1-6 6H6M9 21l-3-3 3-3"/>'),
+    follow: S('<path d="M12 4v16M5 9l-3 3 3 3M19 9l3 3-3 3"/>'),
+    mic: S('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    undo: S('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12"/>'),
+    redo: S('<path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12"/>'),
+    share: S('<path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'),
+    dl: S('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+    plus: S('<path d="M12 5v14M5 12h14"/>'),
+    minus: S('<path d="M5 12h14"/>'),
+    x: S('<path d="M6 6l12 12M18 6L6 18"/>'),
+    snap: S('<path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0z"/><path d="M5 8h4M15 8h4"/>'),
+    marker: S('<path d="M6 21V4h11l-2 4 2 4H6"/>'),
+    split: S('<path d="M12 3v18M7 8l-3 4 3 4M17 8l3 4-3 4"/>'),
+    trash: S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+    more: S('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', true),
+  };
+})();
 function stDialog() {
   const e = Object.assign(document.createElement("dialog"), {
     id: "studiodlg",
     className: "studiodlg",
   });
-  e.innerHTML =
-    '<div class="stwrap">\n    <div class="sttop"><div class="stname"><b class="sttitle"></b><span class="note">Studio · saved as you go</span></div>\n      <div class="sttr"><button type="button" class="stb big" id="sthome" title="Go to the start (Home)" aria-label="Go to the start"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M5 5h2.2v14H5zM19 5v14L8.5 12z"/></svg></button><button type="button" class="stb big" id="stbk" title="Back one bar (←)" aria-label="Back one bar"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M11.5 5v14L2 12zM21.5 5v14L12 12z"/></svg></button>\n        <button type="button" class="stplay" id="stplay" aria-label="Play (Space)"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button><button type="button" class="strec" id="strec" aria-pressed="false" title="Record on the armed track (R)" aria-label="Record"><i></i></button><button type="button" class="stb" id="stin" title="Monitoring: microphone, hearing yourself, headphones" aria-label="Monitoring" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" class="stb big" id="stfw" title="Forward one bar (→)" aria-label="Forward one bar"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12.5 5v14L22 12zM2.5 5v14L12 12z"/></svg></button><button type="button" class="stb big" id="stendb" title="Go to the end (End)" aria-label="Go to the end"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.8 5H19v14h-2.2zM5 5v14l10.5-7z"/></svg></button>\n        <span class="sttime"><b id="stbar">1.1</b><span id="sttime">0:00.0</span></span>\n        <button type="button" class="stb" id="stloop" aria-pressed="false" title="Loop the selected clip (L)">⟲</button><button type="button" class="stb" id="stfollow" aria-pressed="false" title="Scroll with the playhead (off: the view stays where you put it)">⇉</button></div>\n      <div class="stctl"><label title="Song tempo, for the grid and echo">BPM<input type="number" id="stbpm" min="40" max="240" step="0.1"></label><button type="button" class="stkey" id="stkeyb" title="Song key, used by Tune">Key <b id="stkeyv">—</b></button>\n        <label class="stspd">Speed<input type="range" id="stspeed" min="0.5" max="1.5" step="0.01"><output id="stspo">1.00×</output></label>\n        <label class="ck" title="Pitch follows speed while you listen; with this on, the render keeps the original pitch"><input type="checkbox" id="stkeep"> Keep pitch in render</label>\n        <button type="button" class="stb" id="stundo" title="Undo (⌘Z)" aria-label="Undo">↶</button><button type="button" class="stb" id="stredo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>\n        <button type="button" class="stb" id="stsnap" aria-pressed="true" title="Snap to the grid, the playhead and other clips">⊞</button><button type="button" class="stb" id="stgrid" title="Line bar 1 up with the song’s first hit">⌖</button>\n        <button type="button" class="stb" id="stzo" aria-label="Zoom out">−</button><button type="button" class="stb" id="stzi" aria-label="Zoom in">+</button>\n        <button type="button" class="ib" id="stclose" aria-label="Close Studio">✕</button></div></div>\n    <div class="stov" id="stov" title="The whole song. Tap or drag to jump anywhere."><canvas id="stovc" height="44"></canvas><div class="stovw" id="stovw"></div><div class="stovh" id="stovh"></div></div>\n    <div class="note stmsg">Loading…</div>\n    <div class="starea"><div class="stheads" id="stheads"></div><div class="stscroll" id="stscroll"><div class="stlanes" id="stlanes"><div class="struler" id="struler"></div><div class="sthead" id="sthead"></div></div></div></div>\n    <div class="sttools" id="sttools"></div>\n    <div class="stbot"><button type="button" class="btn" id="stadd">＋ Add audio</button><button type="button" class="btn" id="sttrack">＋ Track</button>\n      <label class="stmv">Master<input type="range" id="stmaster" min="0" max="1.3" step="0.01"></label>\n      <select id="stfmt" aria-label="File type"><option value="mp3">MP3 320</option><option value="wav">WAV 24-bit</option></select>\n      <button type="button" class="btn" id="stdl">Download</button><button type="button" class="btn" id="stsend">Send</button><button type="button" class="btn primary" id="stsave">Save as new version</button></div></div>';
+  // Layout (Logic-style): title + actions, a control bar (transport, LCD, modes), the whole-song overview, then one
+  // scroll area where the ruler stays pinned on top and the track headers stay pinned on the left, so headers and
+  // lanes always line up. Clip tools show at the bottom only while a clip is selected. Song, Share and Track
+  // settings open as sheets. Every control keeps its id, so the handlers below are the same ones as before.
+  e.innerHTML = `<div class="stwrap" tabindex="-1">
+    <div class="sthdr">
+      <div class="stttl"><button type="button" class="stic" id="stclose" aria-label="Close Studio" title="Close">${STI.down}</button>
+        <div class="stname"><b class="sttitle"></b><span class="stsub">Studio · saved as you go</span></div></div>
+      <div class="stctl">
+        <div class="sttr" role="group" aria-label="Transport">
+          <button type="button" class="stic" id="sthome" title="Go to the start (Return)" aria-label="Go to the start">${STI.home}</button>
+          <button type="button" class="stic" id="stbk" title="Back one bar (←)" aria-label="Back one bar">${STI.back}</button>
+          <button type="button" class="stplay" id="stplay" aria-label="Play (Space)"></button>
+          <button type="button" class="strec" id="strec" aria-pressed="false" title="Record on the armed track (R)" aria-label="Record"><i></i></button>
+          <button type="button" class="stic" id="stfw" title="Forward one bar (→)" aria-label="Forward one bar">${STI.fwd}</button>
+          <button type="button" class="stic stdesk" id="stendb" title="Go to the end (End)" aria-label="Go to the end">${STI.end}</button>
+        </div>
+        <button type="button" class="stlcd" id="stlcd" title="Tempo, key, speed and master level" aria-haspopup="dialog">
+          <span class="lcdpos"><b id="stbar">1.1</b><span id="sttime">0:00.0</span></span>
+          <span class="lcdsong"><span><b id="stbpmv">120</b> bpm</span><span><b id="stkeyv">—</b></span></span>
+        </button>
+        <div class="stmodes" role="group" aria-label="Modes">
+          <button type="button" class="stic" id="stloop" aria-pressed="false" title="Cycle: loop the yellow range (C)" aria-label="Cycle">${STI.cycle}</button>
+          <button type="button" class="stic" id="stfollow" aria-pressed="false" title="Catch: scroll with the playhead" aria-label="Catch playhead">${STI.follow}</button>
+          <button type="button" class="stic" id="stin" aria-pressed="false" title="Microphone and monitoring" aria-label="Microphone and monitoring">${STI.mic}</button>
+        </div>
+      </div>
+      <div class="stact">
+        <button type="button" class="stic" id="stundo" title="Undo (⌘Z)" aria-label="Undo">${STI.undo}</button>
+        <button type="button" class="stic" id="stredo" title="Redo (⇧⌘Z)" aria-label="Redo">${STI.redo}</button>
+        <button type="button" class="stic" id="stshare" title="Download or send" aria-label="Download or send" aria-haspopup="dialog">${STI.share}</button>
+        <button type="button" class="stsave" id="stsave">Save version</button>
+      </div>
+    </div>
+    <div class="stov" id="stov" title="The whole song. Tap or drag to jump anywhere."><canvas id="stovc" height="28"></canvas><div class="stovw" id="stovw"></div><div class="stovh" id="stovh"></div></div>
+    <div class="stmsg" role="status">Loading…</div>
+    <div class="starea"><div class="stscroll" id="stscroll"><div class="stgrid">
+      <div class="stcorner"><span>Tracks</span></div>
+      <div class="struler" id="struler" aria-label="Ruler: cycle range, markers and bars"><div class="strcyc" id="strcyc"><i class="stcyc" id="stcyc" hidden><b data-ce="l"></b><b data-ce="r"></b></i></div><div class="strmk" id="strmk"></div><div class="strbars" id="strbars"></div><i class="strhead" id="strhead"></i></div>
+      <div class="stheads" id="stheads"></div>
+      <div class="stlanes" id="stlanes"><div class="sthead" id="sthead"></div></div>
+    </div></div></div>
+    <div class="stbot">
+      <div class="stdeck" id="stdeck">
+        <button type="button" class="stbtn" id="sttrack">${STI.plus}<span>Track</span></button>
+        <button type="button" class="stbtn" id="stadd">${STI.plus}<span>Audio</span></button>
+        <button type="button" class="stbtn" id="stmark" title="Add a marker at the playhead (M)">${STI.marker}<span>Marker</span></button>
+        <span class="stsp"></span>
+        <button type="button" class="stic" id="stsnap" aria-pressed="true" title="Snap to the grid, the playhead and other clips" aria-label="Snap">${STI.snap}</button>
+        <button type="button" class="stic" id="stzo" title="Zoom out" aria-label="Zoom out">${STI.minus}</button>
+        <button type="button" class="stic" id="stzi" title="Zoom in" aria-label="Zoom in">${STI.plus}</button>
+      </div>
+      <div class="sttools" id="sttools" hidden></div>
+    </div>
+    <section class="stsheet" id="stsong" hidden aria-label="Song settings"><header><b>Song</b><button type="button" class="stic" data-shclose aria-label="Close">${STI.x}</button></header>
+      <div class="strow"><span>Tempo</span><label class="stnum"><input type="number" id="stbpm" min="40" max="240" step="0.1" aria-label="Tempo in BPM"> bpm</label></div>
+      <div class="strow"><span>Key</span><button type="button" class="stfield" id="stkeyb" title="Song key, used by Tune"><b class="stkeyl">—</b></button></div>
+      <div class="strow"><span>Speed</span><input type="range" id="stspeed" min="0.5" max="1.5" step="0.01" aria-label="Speed"><output id="stspo">1.00×</output></div>
+      <label class="strow ck"><span>Keep pitch in render</span><input type="checkbox" id="stkeep"></label>
+      <div class="strow"><span>Master</span><input type="range" id="stmaster" min="0" max="1.3" step="0.01" aria-label="Master level"></div>
+      <div class="strow"><span>Grid</span><button type="button" class="stfield" id="stgrid" title="Line bar 1 up with the song’s first hit">Line bar 1 up with the first hit</button></div>
+    </section>
+    <section class="stsheet" id="stshr" hidden aria-label="Download or send"><header><b>Download or send</b><button type="button" class="stic" data-shclose aria-label="Close">${STI.x}</button></header>
+      <div class="strow"><span>File type</span><select id="stfmt" aria-label="File type"><option value="mp3">MP3 320</option><option value="wav">WAV 24-bit</option></select></div>
+      <div class="stshbtns"><button type="button" class="stbtn" id="stdl">${STI.dl}<span>Download</span></button><button type="button" class="stbtn" id="stsend">${STI.share}<span>Send</span></button></div>
+    </section>
+    <section class="stsheet" id="sttrk" hidden aria-label="Track settings"></section>
+  </div>`;
   document.body.append(e);
   const t = (t) => e.querySelector(t);
   e.addEventListener("close", () => {
@@ -17736,6 +17834,20 @@ function stDialog() {
     revCache.clear();
   });
   t("#stclose").onclick = () => e.close();
+  t("#stlcd").onclick = () => stSheet("stsong");
+  t("#stshare").onclick = () => stSheet("stshr");
+  e.addEventListener("click", (x) => {
+    if (x.target.closest("[data-shclose]")) {
+      stSheet(null);
+      return;
+    }
+    // tapping outside an open sheet closes it (menus that open from a sheet are left alone)
+    const open = e.querySelector(".stsheet:not([hidden])");
+    if (open && !x.target.closest(".stsheet,#stlcd,#stshare,.sthn,.popmenu,.pop,[role=menu]")) {
+      stSheet(null);
+    }
+  });
+  t("#stmark").onclick = () => stAddMarker();
   t("#stplay").onclick = () => (ST.playing ? stStop() : stPlay());
   t("#sthome").onclick = () => {
     stSeek(0);
@@ -17798,10 +17910,17 @@ function stDialog() {
   });
   t("#stloop").onclick = () => {
     ST.loop = !ST.loop;
-    const [, e] = stFindClip(ST.sel);
-    ST.loopR = e ? [e.start, e.start + e.len] : [0, stEnd()];
+    if (ST.loop && !ST.proj.loopR) {
+      // no range yet: the selected clip, or four bars from the playhead
+      const [, c] = stFindClip(ST.sel);
+      const a = c ? c.start : stSnapT(ST.pos);
+      ST.proj.loopR = [a, c ? c.start + c.len : a + stBeat() * 16];
+      stSave();
+    }
+    ST.loopR = ST.proj.loopR;
     t("#stloop").setAttribute("aria-pressed", ST.loop);
-    if (ST.loop && ST.loopR) {
+    stRulerMarks();
+    if (ST.loop && ST.loopR && (ST.pos < ST.loopR[0] || ST.pos >= ST.loopR[1])) {
       stSeek(ST.loopR[0]);
     }
   };
@@ -17895,17 +18014,104 @@ function stDialog() {
   t("#stdl").onclick = () => stExport("dl");
   t("#stsend").onclick = () => stExport("send");
   t("#stsave").onclick = () => stExport("save");
-  t("#struler").addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    const s = t("#stlanes").getBoundingClientRect();
-    const a = (e) => stSeek(Math.max(0, (e.clientX - s.left) / ST.pps));
-    a(e);
-    const n = () => {
-      removeEventListener("pointermove", a);
-      removeEventListener("pointerup", n);
+  t("#struler").addEventListener("pointerdown", (x) => {
+    if (x.button > 0) {
+      return;
+    }
+    x.preventDefault();
+    const L = t("#stlanes").getBoundingClientRect();
+    const at = (ev) => Math.max(0, (ev.clientX - L.left) / ST.pps);
+    const row = x.target.closest("#strcyc") ? "cyc" : x.target.closest("#strmk") ? "mk" : "bars";
+    const x0 = x.clientX;
+    let moved = false;
+    let move = (ev) => stSeek(at(ev));
+    let done = () => {};
+    if (row === "cyc") {
+      const P = ST.proj;
+      const edge = x.target.dataset.ce;
+      const inside = x.target.closest("#stcyc") && !edge;
+      const r0 = P.loopR ? [...P.loopR] : null;
+      const t0 = stSnapT(at(x));
+      stSnap();
+      move = (ev) => {
+        if (Math.abs(ev.clientX - x0) < 4 && !moved) {
+          return;
+        }
+        moved = true;
+        const tt = stSnapT(at(ev));
+        if (edge === "l" && r0) {
+          P.loopR = [Math.min(tt, r0[1] - stBeat()), r0[1]];
+        } else if (edge === "r" && r0) {
+          P.loopR = [r0[0], Math.max(tt, r0[0] + stBeat())];
+        } else if (inside && r0) {
+          const d = tt - t0;
+          const a = Math.max(0, r0[0] + d);
+          P.loopR = [a, a + (r0[1] - r0[0])];
+        } else {
+          P.loopR = [Math.min(t0, tt), Math.max(t0, tt, Math.min(t0, tt) + stBeat())];
+        }
+        ST.loopR = P.loopR;
+        stRulerMarks();
+      };
+      done = () => {
+        if (!moved) {
+          ST.undo.pop();
+          if (inside || edge) {
+            t("#stloop").click();   // tap the range: cycle on/off
+          } else if (!P.loopR) {
+            // tap an empty strip: four bars from here
+            P.loopR = [t0, t0 + stBeat() * 16];
+            ST.loopR = P.loopR;
+            ST.loop = false;
+            t("#stloop").click();
+          }
+        } else {
+          if (!ST.loop) {
+            t("#stloop").click();
+          }
+          stSave();
+        }
+        stRulerMarks();
+      };
+    } else if (row === "mk") {
+      const b = x.target.closest(".stmk");
+      if (!b) {
+        // tap the marker strip: move the playhead like the bars strip
+        stSeek(at(x));
+      } else {
+        const k = (ST.proj.markers || []).find((m) => m.id === b.dataset.mk);
+        const k0 = k.t;
+        stSnap();
+        move = (ev) => {
+          if (Math.abs(ev.clientX - x0) < 5 && !moved) {
+            return;
+          }
+          moved = true;
+          k.t = Math.max(0, stSnapT(k0 + (ev.clientX - x0) / ST.pps));
+          b.style.left = k.t * ST.pps + "px";
+        };
+        done = () => {
+          if (moved) {
+            stSave();
+            stRulerMarks();
+          } else {
+            ST.undo.pop();
+            stMarkerMenu(b, k);
+          }
+        };
+      }
+    } else {
+      stSeek(at(x));
+    }
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+      done();
     };
-    addEventListener("pointermove", a);
-    addEventListener("pointerup", n);
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
   });
   const o = () => matchMedia("(pointer:coarse)").matches;
   const i = (e, t, s) => {
@@ -17917,6 +18123,11 @@ function stDialog() {
     const c = o() ? 16 : 7;
     const d = (t.fin || 0) * ST.pps;
     const u = r - (t.fout || 0) * ST.pps;
+    const gy = 14 + (stGainY(t.gain ?? 1) / 100) * (a.height - 16);   // same place the line is drawn
+    // the level line is dragged with a mouse; on touch it would fight with moving the clip (Level slider instead)
+    if (!o() && ST.sel === t.id && Math.abs(i - gy) < 6 && n > c && n < r - c && i > l + 4) {
+      return "gain";
+    }
     if (i < l + 4 && Math.abs(n - d) < l && n < r / 2) {
       return "fin";
     } else if (i < l + 4 && Math.abs(n - u) < l && n > r / 2) {
@@ -17930,6 +18141,7 @@ function stDialog() {
     }
   };
   const r = {
+    gain: "ns-resize",
     fin: "nw-resize",
     fout: "ne-resize",
     l: "w-resize",
@@ -18099,10 +18311,12 @@ function stDialog() {
       }
       return t;
     };
+    let scrolled = false;
     const A = (e) => {
       if (!ST.drag) {
         if (Math.abs(e.clientX - p) + Math.abs(e.clientY - m) > 8) {
           clearTimeout(ST.lp);
+          scrolled = true;   // a swipe: the view scrolls, the clip is left alone
         }
         return;
       }
@@ -18113,6 +18327,20 @@ function stDialog() {
       b = true;
       const s = ST.drag;
       const a = ST.snap ? (e) => stMagnet(e, r.id) : (e) => e;
+      if (s === "gain") {
+        const el = document.querySelector(`.stclip[data-id="${r.id}"]`);
+        const H = el ? el.clientHeight : 76;
+        r.gain = Math.round(Math.max(0, Math.min(2, (f.gain ?? 1) - ((e.clientY - m) / H) * 2)) * 100) / 100;
+        if (Math.abs(r.gain - 1) < 0.03) {
+          r.gain = 1;   // a little catch at 0 dB
+        }
+        if (el) {
+          el.style.setProperty("--gy", stGainY(r.gain));
+          stPaintClip(el);
+        }
+        stTip(e, s, r);
+        return;
+      }
       if (s === "fin") {
         r.fin = Math.max(0, Math.min(r.len - (r.fout || 0), f.fin + t));
         if (r.fin < 4 / ST.pps) {
@@ -18169,7 +18397,7 @@ function stDialog() {
       }
       stTip(e, s, r);
     };
-    const w = () => {
+    const w = (ev) => {
       clearTimeout(ST.lp);
       removeEventListener("pointermove", A);
       removeEventListener("pointerup", w);
@@ -18192,8 +18420,8 @@ function stDialog() {
         } else {
           stTools();
         }
-      } else {
-        u();
+      } else if (!scrolled && ev?.type !== "pointercancel") {
+        u();   // a tap selects; a swipe or a cancelled touch doesn't
       }
     };
     addEventListener("pointermove", A);
@@ -18308,7 +18536,10 @@ function stDialog() {
       passive: false,
     },
   );
-  t("#stheads").addEventListener("click", (t) => {
+  e.addEventListener("click", (t) => {
+    if (!t.target.closest("#stheads,#sttrk")) {
+      return;
+    }
     const s = t.target.closest("[data-t]");
     if (!s) {
       return;
@@ -18340,8 +18571,7 @@ function stDialog() {
           };
         });
         recMonitor();
-        s.classList.add("fxopen");
-        e.querySelector(`.sth[data-t="${a.id}"]`)?.classList.add("fxopen");
+        stOpenTrack(a.id);   // refresh the sheet (On/Off label)
       } else if (n.dataset.tsc != null) {
         stChange(() => {
           a.tune = {
@@ -18351,16 +18581,14 @@ function stDialog() {
           a.tune.scale = a.tune.scale === "chromatic" ? "song" : "chromatic";
         });
         stRetune();
-        e.querySelector(`.sth[data-t="${a.id}"]`)?.classList.add("fxopen");
+        stOpenTrack(a.id);
       } else if (n.dataset.tfx != null) {
-        ST.fxOpen = ST.fxOpen || new Set();
-        if (ST.fxOpen.has(a.id)) {
-          ST.fxOpen.delete(a.id);
+        const sh = $("sttrk");
+        if (!sh.hidden && sh.dataset.t === a.id) {
+          sh.hidden = true;
         } else {
-          ST.fxOpen.add(a.id);
+          stOpenTrack(a.id);
         }
-        s.classList.toggle("fxopen", ST.fxOpen.has(a.id));
-        stSyncRows();
       } else if (n.dataset.tadd != null) {
         stPickVault(n, a.id);
       } else if (n.dataset.tdel != null) {
@@ -18373,7 +18601,10 @@ function stDialog() {
       }
     }
   });
-  t("#stheads").addEventListener("input", (e) => {
+  e.addEventListener("input", (e) => {
+    if (!e.target.closest("#stheads,#sttrk")) {
+      return;
+    }
     const t = e.target.closest("[data-tt]");
     if (t) {
       const e = ST.proj.tracks.find((e) => e.id === t.closest("[data-t]").dataset.t);
@@ -18390,11 +18621,19 @@ function stDialog() {
     if (!s) {
       return;
     }
-    ST.proj.tracks.find((e) => e.id === s.closest("[data-t]").dataset.t)[s.dataset.tk] = +s.value;
+    const tr = ST.proj.tracks.find((e) => e.id === s.closest("[data-t]").dataset.t);
+    tr[s.dataset.tk] = +s.value;
+    if (s.dataset.tk === "vol") {
+      // header fader and sheet fader stay in step
+      document.querySelectorAll(`#studiodlg [data-t="${tr.id}"] [data-tk="vol"]`).forEach((x) => x !== s && (x.value = s.value));
+    }
     stLive();
     stSave();
   });
-  t("#stheads").addEventListener("change", (e) => {
+  e.addEventListener("change", (e) => {
+    if (!e.target.closest("#stheads,#sttrk")) {
+      return;
+    }
     const t = e.target.closest(".stnm");
     if (!t) {
       return;
@@ -18402,8 +18641,12 @@ function stDialog() {
     const s = ST.proj.tracks.find((e) => e.id === t.closest("[data-t]").dataset.t);
     s.name = t.value.trim() || s.name;
     stSave();
+    stDraw();
   });
-  t("#stheads").addEventListener("dblclick", (e) => {
+  e.addEventListener("dblclick", (e) => {
+    if (!e.target.closest("#stheads,#sttrk")) {
+      return;
+    }
     const t = e.target.closest("[data-tk]");
     if (!t) {
       return;
@@ -18425,6 +18668,11 @@ function stDialog() {
       return;
     }
     const a = t.dataset.ct;
+    if (a === "done") {
+      ST.sel = null;
+      stDraw();
+      return;
+    }
     if (a === "split") {
       if (!stSplit(s.id, stSnapT(ST.pos))) {
         toast("Move the playhead inside the clip, then split.");
@@ -18553,7 +18801,9 @@ function stDialog() {
           stSplit(ST.sel, stSnapT(ST.pos));
         } else if (!s && e.key.toLowerCase() === "d" && ST.sel) {
           stDup(ST.sel);
-        } else if (s || e.key.toLowerCase() !== "l") {
+        } else if (!s && e.key.toLowerCase() === "m") {
+          stAddMarker();
+        } else if (s || (e.key.toLowerCase() !== "l" && e.key.toLowerCase() !== "c")) {
           if (s || e.key.toLowerCase() !== "r") {
             if (e.key === "Home" || e.key === "Enter") {
               e.preventDefault();
@@ -18608,10 +18858,11 @@ function stShow(e, t) {
   if (!s) {
     return;
   }
-  const a = e * ST.pps + 16;
+  const a = e * ST.pps;
+  const w = stViewW();
   if (t) {
-    s.scrollLeft = a - s.clientWidth / 2;
-  } else if (a > s.scrollLeft + s.clientWidth - 40 || a < s.scrollLeft + 10) {
+    s.scrollLeft = a - w / 2;
+  } else if (a > s.scrollLeft + w - 40 || a < s.scrollLeft + 10) {
     s.scrollLeft = a - 60;
   }
   stOvWin();
@@ -18623,8 +18874,8 @@ function stOvWin() {
     return;
   }
   const s = (stEnd() || 1) * ST.pps;
-  t.style.left = Math.max(0, ((e.scrollLeft - 16) / s) * 100) + "%";
-  t.style.width = Math.min(100, (e.clientWidth / s) * 100) + "%";
+  t.style.left = Math.max(0, (e.scrollLeft / s) * 100) + "%";
+  t.style.width = Math.min(100, (stViewW() / s) * 100) + "%";
 }
 function stOvDraw() {
   const e = $("stovc");
@@ -18667,6 +18918,10 @@ function stHead() {
     return;
   }
   e.style.transform = `translateX(${ST.pos * ST.pps}px)`;
+  const rh = $("strhead");
+  if (rh) {
+    rh.style.transform = `translateX(${ST.pos * ST.pps}px)`;
+  }
   $("sttime").textContent = stMM(ST.pos);
   const t = $("stbar");
   if (t) {
@@ -18679,7 +18934,7 @@ function stHead() {
   if (ST.playing && ST.follow) {
     const e = $("stscroll");
     const t = ST.pos * ST.pps;
-    if (t > e.scrollLeft + e.clientWidth - 40 || t < e.scrollLeft) {
+    if (t > e.scrollLeft + stViewW() - 40 || t < e.scrollLeft) {
       e.scrollLeft = t - 40;
     }
   }
@@ -18813,7 +19068,9 @@ function stTip(e, t, s) {
   }
   const n = (e) => (e < 1 ? Math.round(e * 1000) + " ms" : e.toFixed(2) + " s");
   a.textContent =
-    t === "fin"
+    t === "gain"
+      ? "Level " + (s.gain > 0.001 ? (20 * Math.log10(s.gain) >= 0 ? "+" : "") + (20 * Math.log10(s.gain)).toFixed(1) + " dB" : "off")
+      : t === "fin"
       ? "Fade in " + n(s.fin)
       : t === "fout"
         ? "Fade out " + n(s.fout)
@@ -18824,16 +19081,127 @@ function stTip(e, t, s) {
   a.style.left = Math.min(innerWidth - 150, e.clientX + 14) + "px";
   a.style.top = Math.max(8, e.clientY - 44) + "px";
 }
-function stTools() {
-  const e = $("sttools");
-  const [t, s] = stFindClip(ST.sel);
-  if (!s) {
-    e.innerHTML = `<span class="note">${matchMedia("(pointer:coarse)").matches ? "Tap a clip to select it. Hold it, then drag to move it. On a selected clip: drag its side edges to trim, its top corners to fade. Two-finger tap for every option. Tap the timeline to move the playhead; pinch to zoom." : "Drag a clip to move it. Its side edges trim, its top corners fade in and out. Double-click to split, right-click for every option. ＋ Add audio puts a file at the playhead."}</span>`;
+// Markers: named spots on the ruler (Hook, Verse...). Saved with the project.
+async function stAddMarker() {
+  if (!ST.proj) {
     return;
   }
-  const a = (e, t, a, n, o) =>
-    `<label class="stk">${t}<input type="range" data-cv="${e}" min="${a}" max="${n}" step="${o}" value="${s[e] || 0}"></label>`;
-  e.innerHTML = `<b class="stcn">${esc(s.src.name.replace(/\.[^.]+$/, "").slice(0, 40))}</b>\n    <button type="button" class="chip" data-ct="split" title="Split at the playhead (S)">✂ Split</button><button type="button" class="chip" data-ct="cutb" title="Delete the part before the playhead">⇤ Cut before</button><button type="button" class="chip" data-ct="cuta" title="Delete the part after the playhead">Cut after ⇥</button><button type="button" class="chip" data-ct="align" title="Line it up (A)">✦ Align</button><button type="button" class="chip" data-ct="slice" title="Chop into beats">▦ Chop to beats</button>\n    <button type="button" class="chip" data-ct="dup" title="Repeat right after (D)">⧉ Repeat</button><button type="button" class="chip" data-ct="rev" aria-pressed="${!!s.rev}">⇆ Reverse</button>\n    <button type="button" class="chip" data-ct="here" title="Move its start to the playhead">⇥ To playhead</button>${s.src.kind === "u" ? '<button type="button" class="chip" data-ct="file" title="Save this audio as a file">⬇ Audio file</button>' : ""}<button type="button" class="chip" data-ct="del" title="Delete (⌫)">🗑</button><button type="button" class="chip" data-ct="more" title="Every option (right-click, or tap with two fingers)">⋯ More</button>\n    ${a("gain", "Level", 0, 2, 0.01)}${a("fin", "Fade in", 0, Math.min(8, s.len / 2), 0.01)}${a("fout", "Fade out", 0, Math.min(8, s.len / 2), 0.01)}`;
+  const n = (ST.proj.markers || []).length + 1;
+  const name = await askText("Marker name", ["Intro", "Verse", "Hook", "Bridge", "Outro"][n - 1] || "Marker " + n);
+  if (name == null) {
+    return;
+  }
+  stChange(() => {
+    ST.proj.markers = ST.proj.markers || [];
+    ST.proj.markers.push({ id: stUid(), t: stSnapT(ST.pos), name: String(name).trim().slice(0, 24) || "Marker " + n });
+  });
+}
+function stMarkerMenu(anchor, k) {
+  popMenu(
+    anchor,
+    [
+      { label: "Go here", value: "go" },
+      { label: "Loop to the next marker", value: "loop" },
+      { label: "Rename", value: "ren" },
+      { label: "Delete", value: "del" },
+    ],
+    async (s) => {
+      if (s.value === "go") {
+        stSeek(k.t);
+        stShow(k.t);
+      } else if (s.value === "loop") {
+        const next = (ST.proj.markers || []).map((m) => m.t).filter((x) => x > k.t + 0.01).sort((a, b) => a - b)[0] ?? stEnd();
+        ST.proj.loopR = [k.t, next];
+        ST.loopR = ST.proj.loopR;
+        ST.loop = true;
+        $("stloop")?.setAttribute("aria-pressed", "true");
+        stSave();
+        stRulerMarks();
+        stSeek(k.t);
+      } else if (s.value === "ren") {
+        const n = await askText("Marker name", k.name);
+        if (n != null && String(n).trim()) {
+          stChange(() => (k.name = String(n).trim().slice(0, 24)));
+        }
+      } else if (s.value === "del") {
+        stChange(() => (ST.proj.markers = ST.proj.markers.filter((m) => m.id !== k.id)));
+      }
+    },
+    { title: k.name },
+  );
+}
+function stTools() {
+  const e = $("sttools");
+  const deck = $("stdeck");
+  const [t, s] = stFindClip(ST.sel);
+  if (!s) {
+    e.hidden = true;
+    e.innerHTML = "";
+    if (deck) {
+      deck.hidden = false;
+    }
+    return;
+  }
+  if (deck) {
+    deck.hidden = true;
+  }
+  e.hidden = false;
+  const a = (k, label, min, max, step) =>
+    `<label class="stk"><span>${label}</span><input type="range" data-cv="${k}" min="${min}" max="${max}" step="${step}" value="${s[k] ?? (k === "gain" ? 1 : 0)}"></label>`;
+  const b = (ct, icon, label, title, extra = "") =>
+    `<button type="button" class="stbtn" data-ct="${ct}" title="${title}"${extra}>${icon || ""}<span>${label}</span></button>`;
+  e.innerHTML = `<div class="sttoolsh"><b class="stcn">${esc(s.src.name.replace(/\.[^.]+$/, "").slice(0, 40))}</b><button type="button" class="stdone" data-ct="done">Done</button></div>
+    <div class="sttoolsr">${b("split", STI.split, "Split", "Split at the playhead (S)")}${b("cutb", "", "Cut before", "Delete the part before the playhead")}${b("cuta", "", "Cut after", "Delete the part after the playhead")}${b("align", "", "Align", "Line it up (A)")}${b("slice", "", "Chop", "Chop into beats")}${b("dup", "", "Repeat", "Repeat right after (D)")}${b("rev", "", "Reverse", "Play it backwards", ` aria-pressed="${!!s.rev}"`)}${b("here", "", "To playhead", "Move its start to the playhead")}${s.src.kind === "u" ? b("file", STI.dl, "Audio file", "Save this audio as a file") : ""}${b("del", STI.trash, "Delete", "Delete (⌫)")}${b("more", STI.more, "More", "Every option")}</div>
+    <div class="sttoolss">${a("gain", "Level", 0, 2, 0.01)}${a("fin", "Fade in", 0, Math.min(8, s.len / 2), 0.01)}${a("fout", "Fade out", 0, Math.min(8, s.len / 2), 0.01)}</div>`;
+}
+// Width of the lanes you can see (the scroll area minus the pinned track headers)
+function stViewW() {
+  const s = $("stscroll");
+  const h = $("stheads");
+  return s ? Math.max(80, s.clientWidth - (h ? h.offsetWidth : 0)) : 600;
+}
+// Track settings sheet (volume, pan, EQ, effects, Tune, presets): opened from a track header
+function stTrackSheetHTML(e, i) {
+  const pre = [
+    ["Clean", { lo: 0, mid: 0, hi: 0, space: 0, echo: 0 }],
+    ["Warm", { lo: 3, mid: -1, hi: -3, space: 0.15, echo: 0 }],
+    ["Airy", { lo: -2, mid: 0, hi: 4, space: 0.35, echo: 0.1 }],
+    ["Radio", { lo: -12, mid: 5, hi: -10, space: 0.05, echo: 0 }],
+  ];
+  const sl = (k, label, min, max, step) =>
+    `<div class="strow"><span>${label}</span><input type="range" data-tk="${k}" min="${min}" max="${max}" step="${step}" value="${e[k]}" aria-label="${label}"></div>`;
+  return `<header style="--tc:${TRK_COL[i % TRK_COL.length]}"><i class="sthc"></i><input class="stnm" value="${esc(e.name)}" aria-label="Track name"><button type="button" class="stic" data-shclose aria-label="Close">${STI.x}</button></header>
+    ${sl("vol", "Volume", 0, 1.3, 0.01)}${sl("pan", "Pan", -1, 1, 0.05)}
+    <h4>EQ</h4>${sl("lo", "Low", -12, 12, 0.5)}${sl("mid", "Mid", -12, 12, 0.5)}${sl("hi", "High", -12, 12, 0.5)}
+    <h4>Effects</h4>${sl("space", "Space", 0, 1, 0.01)}${sl("echo", "Echo", 0, 1, 0.01)}
+    <h4>Tune <button type="button" class="stchip" data-ttog aria-pressed="${!!e.tune?.on}">${e.tune?.on ? "On" : "Off"}</button></h4>
+    <div class="strow"><span>Amount</span><input type="range" data-tt="amount" min="0" max="1" step="0.01" value="${e.tune?.amount ?? 1}" aria-label="Tune amount"></div>
+    <div class="strow" title="Left: hard, robotic. Right: slow, natural"><span>Retune</span><input type="range" data-tt="speed" min="0" max="0.25" step="0.005" value="${e.tune?.speed ?? 0.04}" aria-label="Retune speed"></div>
+    <div class="strow"><span>Notes</span><button type="button" class="stfield" data-tsc>${(e.tune?.scale || "song") === "chromatic" ? "Every note" : "Song key (" + keyShortN(ST.proj.key) + ")"}</button></div>
+    <h4>Presets</h4><div class="stchips">${pre.map(([n, v]) => `<button type="button" class="stchip" data-tpre='${JSON.stringify(v)}'>${n}</button>`).join("")}</div>
+    <div class="stshbtns"><button type="button" class="stbtn" data-tadd>${STI.plus}<span>Add audio</span></button>${ST.proj.tracks.length > 1 ? `<button type="button" class="stbtn danger" data-tdel>${STI.trash}<span>Remove track</span></button>` : ""}</div>`;
+}
+function stOpenTrack(id) {
+  const sh = $("sttrk");
+  const i = ST.proj.tracks.findIndex((x) => x.id === id);
+  if (!sh || i < 0) {
+    return;
+  }
+  sh.dataset.t = id;
+  sh.innerHTML = stTrackSheetHTML(ST.proj.tracks[i], i);
+  if (sh.hidden) {
+    stSheet("sttrk");   // opens it (and closes the others); a refresh leaves it open
+  }
+}
+// One sheet open at a time (Song, Share, Track)
+function stSheet(id) {
+  const d = $("studiodlg");
+  if (!d) {
+    return;
+  }
+  d.querySelectorAll(".stsheet").forEach((x) => (x.hidden = x.id !== id || !x.hidden));
+  $("stlcd")?.setAttribute("aria-expanded", String(!$("stsong").hidden));
+  $("stshare")?.setAttribute("aria-expanded", String(!$("stshr").hidden));
 }
 function stDraw(e) {
   const t = $("studiodlg");
@@ -18843,130 +19211,123 @@ function stDraw(e) {
   const s = ST.proj;
   const a = ST.pps;
   const n = stEnd();
-  const o = Math.max((n + 16) * a, t.querySelector("#stscroll").clientWidth);
+  const o = Math.max((n + 16) * a, stViewW());
   t.querySelector("#stbpm").value = s.bpm;
-  t.querySelector("#stkeyv").textContent = keyShortN(s.key) + (s.keySrc === "you" ? "" : s.key ? " · auto" : "");
+  t.querySelector("#stbpmv").textContent = Math.round(s.bpm * 10) / 10;
+  const kl = keyShortN(s.key) + (s.keySrc === "you" ? "" : s.key ? " · auto" : "");
+  t.querySelector("#stkeyv").textContent = keyShortN(s.key);
+  t.querySelectorAll(".stkeyl").forEach((x) => (x.textContent = kl));
   t.querySelector("#stspeed").value = s.speed;
   t.querySelector("#stspo").textContent = s.speed.toFixed(2) + "×";
   t.querySelector("#stkeep").checked = !!s.keep;
   t.querySelector("#stmaster").value = s.master;
+  t.querySelector("#stlcd").classList.toggle("spd", Math.abs(s.speed - 1) > 0.004);
   const i = t.querySelector("#stlanes");
   i.style.width = o + "px";
+  t.querySelector("#struler").style.width = o + "px";
   const r = stBeat() * 4;
   const l = a * r < 40 ? 4 : a * r < 80 ? 2 : 1;
   if (!e) {
-    t.querySelector("#struler").innerHTML = Array.from(
-      {
-        length: Math.ceil(o / a / r) + 1,
-      },
+    t.querySelector("#strbars").innerHTML = Array.from(
+      { length: Math.ceil(o / a / r) + 1 },
       (e, t) => (t % l ? "" : `<span style="left:${(t * r + (s.gridOff || 0)) * a}px">${t + 1}</span>`),
     ).join("");
   }
+  stRulerMarks();
   i.style.setProperty("--beat", stBeat() * a + "px");
   i.style.setProperty("--bar", r * a + "px");
   i.style.setProperty("--goff", (s.gridOff || 0) * a + "px");
   const c = s.tracks
     .map(
       (e, t) =>
-        `<div class="stlane" data-t="${e.id}" style="--tc:${TRK_COL[t % TRK_COL.length]}">${e.clips.map((e) => `<div class="stclip${e.id === ST.sel ? " on" : ""}${e.rev ? " rev" : ""}" data-id="${e.id}" style="left:${e.start * a}px;width:${Math.max(4, e.len * a)}px"><canvas></canvas><span class="stcl">${esc(e.src.name.replace(/\.[^.]+$/, ""))}</span><i class="stf in" style="width:${(e.fin || 0) * a}px"></i><i class="stf out" style="width:${(e.fout || 0) * a}px"></i><b class="stedge" data-edge="l"></b><b class="stedge" data-edge="r"></b></div>`).join("")}</div>`,
+        `<div class="stlane" data-t="${e.id}" style="--tc:${TRK_COL[t % TRK_COL.length]}">${e.clips
+          .map((e) => {
+            const g = e.gain ?? 1;
+            return `<div class="stclip${e.id === ST.sel ? " on" : ""}${e.rev ? " rev" : ""}" data-id="${e.id}" style="left:${e.start * a}px;width:${Math.max(4, e.len * a)}px;--gy:${stGainY(g)}"><canvas></canvas><span class="stcl">${esc(e.src.name.replace(/\.[^.]+$/, ""))}</span><i class="stgain" title="Level: drag up or down"></i><i class="stf in" style="width:${(e.fin || 0) * a}px"></i><i class="stf out" style="width:${(e.fout || 0) * a}px"></i><b class="stedge" data-edge="l"></b><b class="stedge" data-edge="r"></b></div>`;
+          })
+          .join("")}</div>`,
     )
     .join("");
   i.querySelectorAll(".stlane").forEach((e) => e.remove());
   i.insertAdjacentHTML("beforeend", c);
-  i.querySelectorAll(".stclip").forEach((e) => {
-    const [, t] = stFindClip(e.dataset.id);
-    const s = ST.peaks.get(srcId(t.src));
-    const n = e.querySelector("canvas");
-    const o = Math.min(8000, Math.max(4, Math.round(t.len * a)));
-    n.width = o;
-    n.height = 56;
-    if (!s) {
-      return;
-    }
-    const i = n.getContext("2d");
-    i.fillStyle = "rgba(255,255,255,.55)";
-    const r = s.length / ST.bufs.get(srcId(t.src)).duration;
-    for (let e = 0; e < o; e++) {
-      const a = (e / o) * t.len;
-      const n = Math.floor((t.rev ? t.off + t.len - a : t.off + a) * r);
-      const l = Math.min(1, (s[n] || 0) * (t.gain || 1));
-      const c = Math.max(1, l * 52);
-      i.fillRect(e, 28 - c / 2, 1, c);
-    }
-  });
+  i.querySelectorAll(".stclip").forEach((e) => stPaintClip(e));
   if (!e) {
     t.querySelector("#stheads").innerHTML = s.tracks
       .map(
         (e, t) =>
-          `<div class="sth${ST.fxOpen?.has(e.id) ? " fxopen" : ""}" data-t="${e.id}" style="--tc:${TRK_COL[t % TRK_COL.length]}">\n      <div class="sthr"><input class="stnm" value="${esc(e.name)}" aria-label="Track name"><button type="button" class="mxb" data-tm="mute" aria-pressed="${e.mute}" title="Mute">M</button><button type="button" class="mxb" data-tm="solo" aria-pressed="${e.solo}" title="Solo">S</button><button type="button" class="mxb rec" data-tarm aria-pressed="${!!e.arm}" title="Record on this track">●</button><button type="button" class="mxb" data-tfx title="EQ, effects and Tune">FX</button>${e.tune?.on ? '<span class="sttn" title="Tune is on">♪</span>' : ""}</div>\n      <input type="range" class="stvol" data-tk="vol" min="0" max="1.3" step="0.01" value="${e.vol}" aria-label="${esc(e.name)} level">\n      <div class="stfx"><div class="stfxg"><span>EQ</span><label>Low<input type="range" data-tk="lo" min="-12" max="12" step="0.5" value="${e.lo}"></label><label>Mid<input type="range" data-tk="mid" min="-12" max="12" step="0.5" value="${e.mid}"></label><label>High<input type="range" data-tk="hi" min="-12" max="12" step="0.5" value="${e.hi}"></label></div>\n        <div class="stfxg"><span>Effects</span><label>Space<input type="range" data-tk="space" min="0" max="1" step="0.01" value="${e.space}"></label><label>Echo<input type="range" data-tk="echo" min="0" max="1" step="0.01" value="${e.echo}"></label><label>Pan<input type="range" data-tk="pan" min="-1" max="1" step="0.05" value="${e.pan}"></label></div>\n        <div class="stfxg sttune"><span>Tune <button type="button" class="chip" data-ttog aria-pressed="${!!e.tune?.on}">${e.tune?.on ? "On" : "Off"}</button></span><label>Amount<input type="range" data-tt="amount" min="0" max="1" step="0.01" value="${e.tune?.amount ?? 1}"></label><label title="Left: hard, robotic. Right: slow, natural">Retune<input type="range" data-tt="speed" min="0" max="0.25" step="0.005" value="${e.tune?.speed ?? 0.04}"></label><label>Notes<button type="button" class="chip" data-tsc>${(e.tune?.scale || "song") === "chromatic" ? "Every note" : "Song key (" + keyShortN(ST.proj.key) + ")"}</button></label></div>\n        <div class="stfxp">${[
-            [
-              "Clean",
-              {
-                lo: 0,
-                mid: 0,
-                hi: 0,
-                space: 0,
-                echo: 0,
-              },
-            ],
-            [
-              "Warm",
-              {
-                lo: 3,
-                mid: -1,
-                hi: -3,
-                space: 0.15,
-                echo: 0,
-              },
-            ],
-            [
-              "Airy",
-              {
-                lo: -2,
-                mid: 0,
-                hi: 4,
-                space: 0.35,
-                echo: 0.1,
-              },
-            ],
-            [
-              "Radio",
-              {
-                lo: -12,
-                mid: 5,
-                hi: -10,
-                space: 0.05,
-                echo: 0,
-              },
-            ],
-          ]
-            .map(([e, t]) => `<button type="button" class="chip" data-tpre='${JSON.stringify(t)}'>${e}</button>`)
-            .join(
-              "",
-            )}<button type="button" class="chip" data-tadd title="Add audio to this track">＋ Audio</button>${s.tracks.length > 1 ? '<button type="button" class="chip" data-tdel title="Remove this track">Remove</button>' : ""}</div></div></div>`,
+          `<div class="sth" data-t="${e.id}" style="--tc:${TRK_COL[t % TRK_COL.length]}"><button type="button" class="sthn" data-tfx title="Track settings: volume, EQ, effects, Tune"><i class="sthc"></i><span>${esc(e.name)}</span>${e.tune?.on ? '<em title="Tune is on">♪</em>' : ""}</button>
+      <div class="sthb"><button type="button" class="mxb" data-tm="mute" aria-pressed="${e.mute}" title="Mute">M</button><button type="button" class="mxb" data-tm="solo" aria-pressed="${e.solo}" title="Solo">S</button><button type="button" class="mxb rec" data-tarm aria-pressed="${!!e.arm}" title="Record on this track" aria-label="Record on this track"><i></i></button></div>
+      <input type="range" class="stvol" data-tk="vol" min="0" max="1.3" step="0.01" value="${e.vol}" aria-label="${esc(e.name)} volume"></div>`,
       )
       .join("");
+    const sh = $("sttrk");
+    if (sh && !sh.hidden && sh.dataset.t) {
+      const k = s.tracks.findIndex((x) => x.id === sh.dataset.t);
+      if (k < 0) {
+        sh.hidden = true;
+      } else if (!sh.contains(document.activeElement)) {
+        sh.innerHTML = stTrackSheetHTML(s.tracks[k], k);
+      }
+    }
   }
   if (!e) {
     stTools();
     stOvDraw();
   }
   stHead();
-  stSyncRows();
 }
-function stSyncRows() {
-  const e = $("studiodlg");
-  if (!e) {
+// Clip level line: 0 at the bottom, 1 (0 dB) at the middle, 2 (+6 dB) at the top
+const stGainY = (g) => Math.round((1 - Math.min(2, Math.max(0, g)) / 2) * 1000) / 10;
+function stPaintClip(e) {
+  const [, t] = stFindClip(e.dataset.id);
+  if (!t) {
     return;
   }
-  const t = e.querySelectorAll(".sth");
-  const s = e.querySelectorAll(".stlane");
-  t.forEach((e, t) => {
-    if (s[t]) {
-      s[t].style.height = e.offsetHeight + "px";
-    }
-  });
+  const a = ST.pps;
+  const s = ST.peaks.get(srcId(t.src));
+  const n = e.querySelector("canvas");
+  const o = Math.min(8000, Math.max(4, Math.round(t.len * a)));
+  const H = Math.max(24, e.clientHeight - 16) || 56;
+  n.width = o;
+  n.height = H;
+  if (!s) {
+    return;
+  }
+  const i = n.getContext("2d");
+  i.fillStyle = "rgba(255,255,255,.62)";
+  const r = s.length / ST.bufs.get(srcId(t.src)).duration;
+  for (let e = 0; e < o; e++) {
+    const a = (e / o) * t.len;
+    const n = Math.floor((t.rev ? t.off + t.len - a : t.off + a) * r);
+    const l = Math.min(1, (s[n] || 0) * (t.gain ?? 1));
+    const c = Math.max(1, l * (H - 4));
+    i.fillRect(e, H / 2 - c / 2, 1, c);
+  }
 }
+// Ruler: cycle range (top strip) and markers (middle strip)
+function stRulerMarks() {
+  const s = ST.proj;
+  const a = ST.pps;
+  const c = $("stcyc");
+  if (c) {
+    const r = s.loopR;
+    c.hidden = !r;
+    if (r) {
+      c.style.left = r[0] * a + "px";
+      c.style.width = Math.max(6, (r[1] - r[0]) * a) + "px";
+      c.classList.toggle("on", !!ST.loop);
+    }
+  }
+  const m = $("strmk");
+  if (m) {
+    m.innerHTML = (s.markers || [])
+      .slice()
+      .sort((x, y) => x.t - y.t)
+      .map((k) => `<button type="button" class="stmk" data-mk="${k.id}" style="left:${k.t * a}px" title="${esc(k.name)}: tap for options, drag to move">${esc(k.name)}</button>`)
+      .join("");
+  }
+}
+function stSyncRows() {}
 function studioCard(e, t) {
   if (!t.versions.some(playable)) {
     return "";
@@ -18977,7 +19338,6 @@ function studioCard(e, t) {
   } catch (e) {}
   return `<div class="stems2 stcard"><div class="s2h"><div><b>Studio</b><span class="note">${s ? "Your project is saved. Pick up where you left off." : "Change the speed, add EQ, reverb and echo, chop the beat, drop samples on top, then save it as a new version."}</span></div><button class="btn primary" type="button" data-studiok="${esc(e)}">${IC_STUDIO}<span>${s ? "Open Studio" : "Open in Studio"}</span></button></div></div>`;
 }
-new ResizeObserver(() => stSyncRows()).observe(document.documentElement);
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-studiok]");
   if (t) {

@@ -5262,8 +5262,27 @@ button.qchip.qadd:hover {
   color: var(--accent);
 }
 
-/* Studio */
+/* Studio: Logic-style multitrack editor (dark). Two greys + one accent (Logic's cycle yellow); red only for record.
+   One spacing grid (4px), one easing curve, system font. Layout: header (title · control bar · actions),
+   overview, one scroll area (pinned ruler on top, pinned track headers on the left), bottom bar, sheets. */
 .studiodlg {
+  --st0: #1b1b1d;
+  --st1: #262628;
+  --st2: #333336;
+  --stl: rgb(255 255 255 / 0.08);
+  --stfg: #ececee;
+  --stdim: #9a9aa1;
+  --stacc: #f2c94c;
+  --strec: #ff453a;
+  --stease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --hw: 108px;
+  --rh: 68px;
+  --bg: var(--st0);
+  --fg: var(--stfg);
+  --panel: var(--st1);
+  --line: var(--stl);
+  --muted: var(--stdim);
+  --accent: var(--stacc);
   padding: 0;
   border: 0;
   width: 100vw;
@@ -5271,284 +5290,600 @@ button.qchip.qadd:hover {
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--st0);
+  color: var(--stfg);
+  font: 400 13px/1.3 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
 }
 .studiodlg::backdrop {
-  background: var(--bg);
+  background: var(--st0);
+}
+.studiodlg button {
+  font: inherit;
+  color: inherit;
+}
+.studiodlg :focus-visible {
+  outline: 2px solid var(--stacc);
+  outline-offset: 1px;
 }
 .stwrap {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto auto;
-  height: 100%;
-  gap: 0;
-}
-.sttop {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+.stwrap > * {
+  flex: none;
+}
+.stwrap > .starea {
+  flex: 1 1 auto;
+}
+
+/* header */
+.sthdr {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "ttl act" "ctl ctl";
+  gap: 4px 8px;
+  padding: 8px 8px 8px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: var(--st1);
+  border-bottom: 1px solid var(--stl);
+}
+.stttl {
+  grid-area: ttl;
+  display: flex;
   align-items: center;
-  gap: 10px 18px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  min-width: 0;
 }
 .stname {
   display: grid;
   min-width: 0;
-  flex: 1 1 180px;
 }
-.stname b {
-  font: 650 16px var(--body);
+.stname .sttitle {
+  font-weight: 600;
+  font-size: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.stsub {
+  color: var(--stdim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stact {
+  grid-area: act;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.stctl {
+  grid-area: ctl;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.stic {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.16s var(--stease);
+}
+.stic:hover {
+  background: var(--st2);
+}
+.stic:active {
+  background: rgb(255 255 255 / 0.14);
+}
+.stic[aria-pressed="true"],
+.stic[aria-expanded="true"] {
+  color: var(--st0);
+  background: var(--stacc);
+}
+.stic:disabled {
+  opacity: 0.35;
 }
 .sttr {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 .stplay {
-  all: unset;
-  cursor: pointer;
-  width: 42px;
-  height: 42px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: 15px;
-}
-.sttime {
-  font: 500 15px var(--body);
-  font-variant-numeric: tabular-nums;
-  min-width: 64px;
-}
-.stb {
-  all: unset;
+  background: var(--stfg);
+  color: var(--st0) !important;
   cursor: pointer;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  border-radius: 9px;
+  flex: none;
+}
+.strec {
   display: grid;
   place-items: center;
-  color: var(--muted);
-  font-size: 16px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
 }
-.stb:hover {
-  background: var(--panel2);
-  color: var(--fg);
+.strec i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--strec);
 }
-.stb[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--accent-soft);
+.strec[aria-pressed="true"] {
+  background: var(--strec);
 }
-.stctl {
+.strec[aria-pressed="true"] i {
+  background: #fff;
+  border-radius: 3px;
+}
+.stlcd {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  font-size: 12.5px;
-  color: var(--muted);
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--stl);
+  border-radius: 8px;
+  background: #121214;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
-.stctl label {
+.stlcd .lcdpos {
+  display: grid;
+  text-align: left;
+  line-height: 1.1;
+}
+.stlcd .lcdpos b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.stlcd .lcdpos span {
+  color: var(--stdim);
+  font-size: 11px;
+}
+.stlcd .lcdsong {
+  display: grid;
+  text-align: right;
+  line-height: 1.25;
+  color: var(--stdim);
+  font-size: 11px;
+}
+.stlcd .lcdsong b {
+  color: var(--stfg);
+  font-weight: 600;
+}
+.stlcd.spd {
+  border-color: color-mix(in srgb, var(--stacc) 50%, transparent);
+}
+.stmodes {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  gap: 2px;
 }
-.stctl input[type="number"] {
-  width: 56px;
-  font: 14px var(--body);
-  background: var(--panel2);
-  color: var(--fg);
+.stsave {
+  height: 36px;
+  padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  padding: 5px 7px;
+  background: var(--stfg);
+  color: var(--st0) !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.stspd input {
-  width: 110px;
-  accent-color: var(--accent);
+.stdesk {
+  display: none !important;
 }
-.stspd output {
-  min-width: 44px;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
-.stmsg {
-  padding: 8px 16px;
-}
-.stmsg[hidden] {
+#stbk,
+#stfw {
   display: none;
 }
-.starea {
-  display: grid;
-  grid-template-columns: 200px 1fr;
-  min-height: 0;
-  overflow: auto;
+
+/* overview */
+.stov {
+  position: relative;
+  height: 28px;
+  margin: 0;
+  background: var(--st0);
+  border-bottom: 1px solid var(--stl);
+  color: #5d5d64;
+  cursor: pointer;
+  touch-action: none;
 }
-@media (max-width: 640px) {
-  .starea {
-    grid-template-columns: 118px 1fr;
-  }
+.stov canvas {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+.stovw {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.05);
+  pointer-events: none;
+}
+.stovh {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+}
+.stmsg {
+  padding: 6px 12px;
+  color: var(--stdim);
+  font-size: 12px;
+  background: var(--st1);
+  border-bottom: 1px solid var(--stl);
+}
+.stmsg[hidden],
+.stmsg:empty {
+  display: none;
+}
+
+/* tracks area: one scroll box; ruler pinned on top, headers pinned on the left */
+.starea {
+  position: relative;
+  min-height: 0;
+}
+.stscroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #44444a transparent;
+}
+.stgrid {
+  display: grid;
+  grid-template-columns: var(--hw) max-content;
+  grid-template-rows: auto 1fr;
+  min-height: 100%;
+  width: max-content;   /* as wide as the song, so the pinned headers stay pinned all the way to the end */
+  min-width: 100%;
+}
+.stcorner {
+  grid-area: 1 / 1;
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px 4px;
+  background: var(--st1);
+  border-right: 1px solid var(--stl);
+  border-bottom: 1px solid var(--stl);
+  color: var(--stdim);
+  font-size: 11px;
+}
+.struler {
+  grid-area: 1 / 2;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 46px;
+  background: var(--st1);
+  border-bottom: 1px solid var(--stl);
+  touch-action: none;
+  user-select: none;
+}
+.strcyc {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 12px;
+  cursor: crosshair;
+}
+.stcyc {
+  position: absolute;
+  top: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--stacc) 35%, transparent);
+  cursor: grab;
+}
+.stcyc.on {
+  background: var(--stacc);
+}
+.stcyc b {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 12px;
+  cursor: ew-resize;
+}
+.stcyc b[data-ce="l"] {
+  left: -6px;
+}
+.stcyc b[data-ce="r"] {
+  right: -6px;
+}
+.strmk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  height: 16px;
+}
+.stmk {
+  position: absolute;
+  top: 0;
+  height: 16px;
+  max-width: 96px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-left: 2px solid var(--stacc);
+  background: color-mix(in srgb, var(--stacc) 18%, var(--st1));
+  color: var(--stfg);
+  font-size: 11px !important;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: grab;
+}
+.strbars {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 28px;
+  bottom: 0;
+  cursor: ew-resize;
+}
+.strbars span {
+  position: absolute;
+  top: 2px;
+  padding-left: 3px;
+  border-left: 1px solid #5a5a60;
+  color: var(--stdim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+}
+.strhead {
+  position: absolute;
+  left: -5px;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid #fff;
+  pointer-events: none;
 }
 .stheads {
-  padding-top: 26px;
-  border-right: 1px solid var(--line);
-  background: var(--bg);
+  grid-area: 2 / 1;
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: var(--st1);
+  border-right: 1px solid var(--stl);
 }
 .sth {
-  height: 96px;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-  display: grid;
-  gap: 6px;
-  align-content: start;
   position: relative;
-  box-shadow: inset 3px 0 0 var(--tc);
-}
-.sth.fxopen {
-  height: auto;
-  min-height: 96px;
-}
-.sthr {
-  display: flex;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
   gap: 4px;
-  align-items: center;
+  height: var(--rh);
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--stl);
 }
-.stnm {
-  all: unset;
-  flex: 1;
+.sth::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--tc);
+}
+.sthn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  font: 600 13px var(--body);
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.sthn span {
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stvol {
-  width: 100%;
-  accent-color: var(--tc);
+.sthn em {
+  color: var(--stacc);
+  font-style: normal;
 }
-.stfx {
+.sthc {
   display: none;
-  gap: 8px;
 }
-.sth.fxopen .stfx {
-  display: grid;
-}
-.stfxg {
-  display: grid;
-  gap: 2px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.stfxg span {
-  font-weight: 600;
-}
-.stfxg label {
-  display: grid;
-  grid-template-columns: 38px 1fr;
-  align-items: center;
-}
-.stfxg input {
-  accent-color: var(--tc);
-  width: 100%;
-}
-.stfxp {
+.sthb {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
 }
-.stfxp .chip {
+.mxb {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--st2);
+  color: var(--stdim) !important;
   font-size: 11px !important;
-  padding: 3px 8px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
 }
-.stscroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  position: relative;
-  touch-action: pan-x;
+.mxb[data-tm="mute"][aria-pressed="true"] {
+  background: #4ea3e8;
+  color: #fff !important;
+}
+.mxb[data-tm="solo"][aria-pressed="true"] {
+  background: var(--stacc);
+  color: var(--st0) !important;
+}
+.mxb.rec i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--strec);
+}
+.mxb.rec[aria-pressed="true"] {
+  background: var(--strec);
+}
+.mxb.rec[aria-pressed="true"] i {
+  background: #fff;
+  border-color: #fff;
+}
+.sth .stvol {
+  display: none;
 }
 .stlanes {
+  grid-area: 2 / 2;
   position: relative;
-  min-height: 100%;
-}
-.struler {
-  position: sticky;
-  top: 0;
-  height: 26px;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-  background: var(--bg);
-  z-index: 2;
-}
-.struler span {
-  position: absolute;
-  top: 6px;
-  font: 500 11px var(--body);
-  color: var(--muted);
-  padding-left: 4px;
-  border-left: 1px solid var(--line);
-  height: 20px;
-  box-sizing: border-box;
+  min-width: 100%;
 }
 .stlane {
   position: relative;
-  height: 96px;
-  border-bottom: 1px solid var(--line);
-  background: repeating-linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--fg) 7%, transparent) 0 1px,
-      transparent 1px var(--bar)
-    ),
-    repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 3%, transparent) 0 1px, transparent 1px var(--beat));
+  height: var(--rh);
+  border-bottom: 1px solid var(--stl);
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 1px, transparent 1px var(--bar)),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px var(--beat));
+  background-position-x: var(--goff, 0);
 }
 .stclip {
   position: absolute;
-  top: 10px;
-  height: 76px;
-  max-height: 76px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--tc) 32%, var(--panel));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent);
-  cursor: grab;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tc) 58%, #000);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 80%, #000);
   overflow: hidden;
-  touch-action: none;
+  cursor: grab;
+  touch-action: pan-x pan-y;
   user-select: none;
-}
-.stclip.on {
-  box-shadow: inset 0 0 0 2px var(--fg);
-}
-.stclip.rev canvas {
-  opacity: 0.75;
+  -webkit-user-select: none;
 }
 .stclip canvas {
   position: absolute;
   left: 0;
   top: 14px;
   width: 100%;
-  height: 56px;
+  height: calc(100% - 16px);
   pointer-events: none;
 }
 .stcl {
   position: absolute;
-  left: 8px;
-  top: 3px;
-  font: 600 10.5px var(--body);
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  padding: 0 6px;
+  background: color-mix(in srgb, var(--tc) 85%, #000);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
   white-space: nowrap;
-  opacity: 0.85;
-  pointer-events: none;
-  max-width: calc(100% - 14px);
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: none;
+}
+.stclip.on {
+  background: color-mix(in srgb, var(--tc) 72%, #000);
+  box-shadow: inset 0 0 0 1.5px #fff;
+  touch-action: none;
+}
+.stclip.drag {
+  opacity: 0.85;
+  cursor: grabbing;
+  z-index: 3;
+}
+.stclip.rev canvas {
+  opacity: 0.75;
+}
+.stgain {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(14px + (100% - 16px) * var(--gy, 50) / 100);
+  height: 0;
+  border-top: 1px solid color-mix(in srgb, #fff 55%, transparent);
+  pointer-events: none;
+  display: none;
+}
+.stclip.on .stgain {
+  display: block;
+  border-top: 1.5px solid #fff;
+}
+.stf {
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  pointer-events: none;
+}
+.stf.in {
+  left: 0;
+  background: linear-gradient(to bottom right, rgb(0 0 0 / 0.5) 50%, transparent 50%);
+}
+.stf.out {
+  right: 0;
+  background: linear-gradient(to bottom left, rgb(0 0 0 / 0.5) 50%, transparent 50%);
+}
+.stclip.on .stf.in::after,
+.stclip.on .stf.out::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+}
+.stclip.on .stf.in::after {
+  right: -5px;
+}
+.stclip.on .stf.out::after {
+  left: -5px;
 }
 .stedge {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 10px;
+  width: 8px;
   cursor: ew-resize;
 }
 .stedge[data-edge="l"] {
@@ -5557,477 +5892,352 @@ button.qchip.qadd:hover {
 .stedge[data-edge="r"] {
   right: 0;
 }
-.stedge:hover {
-  background: rgb(255 255 255/0.15);
-}
-.stf {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  pointer-events: none;
-}
-.stf.in {
-  left: 0;
-  background: linear-gradient(to bottom right, rgb(0 0 0/0.45) 50%, transparent 50%);
-}
-.stf.out {
-  right: 0;
-  background: linear-gradient(to bottom left, rgb(0 0 0/0.45) 50%, transparent 50%);
+.stclip.on .stedge {
+  background: rgb(255 255 255 / 0.18);
 }
 .sthead {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 2px;
-  background: var(--accent);
+  width: 1px;
+  background: #fff;
   pointer-events: none;
   z-index: 3;
-  box-shadow: 0 0 0 1px rgb(0 0 0/0.25);
+}
+.studiodlg.drop .starea {
+  outline: 2px dashed var(--stacc);
+  outline-offset: -4px;
+}
+
+/* bottom bar: track/audio/marker + snap/zoom, or the selected clip's tools */
+.stbot {
+  background: var(--st1);
+  border-top: 1px solid var(--stl);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.stdeck {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+}
+.stdeck[hidden],
+.sttools[hidden] {
+  display: none;
+}
+.stsp {
+  flex: 1;
+}
+.stbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--st2);
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+.stbtn svg {
+  width: 16px;
+  height: 16px;
+}
+.stbtn[aria-pressed="true"] {
+  background: var(--stacc);
+  color: var(--st0) !important;
+}
+.stbtn.danger {
+  color: #ff7b72 !important;
 }
 .sttools {
+  display: grid;
+  gap: 6px;
+  padding: 6px 8px 8px;
+}
+.sttoolsh {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--line);
-  min-height: 44px;
+  justify-content: space-between;
+  gap: 8px;
 }
 .stcn {
-  font: 600 13px var(--body);
-  margin-right: 4px;
-  max-width: 220px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sttools .chip {
-  font-size: 12.5px !important;
+.stdone {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--stfg);
+  color: var(--st0) !important;
+  font-weight: 600 !important;
+  cursor: pointer;
 }
-.sttools .chip[aria-pressed="true"] {
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
+.sttoolsr {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sttoolsr::-webkit-scrollbar {
+  display: none;
+}
+.sttoolss {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 .stk {
+  display: grid;
+  gap: 2px;
+  color: var(--stdim);
+  font-size: 11px;
+}
+.studiodlg input[type="range"] {
+  accent-color: var(--stfg);
+  width: 100%;
+  min-width: 0;
+}
+
+/* sheets: bottom sheet on a phone, a panel on the right on a computer */
+.stsheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  max-height: 72%;
+  overflow: auto;
+  padding: 0 16px 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  background: var(--st1);
+  border-top: 1px solid var(--stl);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -12px 32px rgb(0 0 0 / 0.5);
+  animation: stup 0.22s var(--stease);
+}
+.stsheet[hidden] {
+  display: none;
+}
+@keyframes stup {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.stsheet header {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
+  gap: 8px;
+  padding: 12px 0 8px;
+  background: var(--st1);
+  z-index: 1;
+}
+.stsheet header b {
+  flex: 1;
+  font-size: 15px;
+}
+.stsheet header .stnm {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--stl);
+  border-radius: 8px;
+  background: var(--st0);
+  color: var(--stfg);
+  font: 600 15px inherit;
+  border-left: 4px solid var(--tc);
+}
+.stsheet h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  color: var(--stdim);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+}
+.strow {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.strow > span:first-child {
+  color: var(--stdim);
+}
+.strow.ck {
+  grid-template-columns: 1fr auto;
+  cursor: pointer;
+}
+.strow input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--stacc);
+}
+.stnum {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
+  color: var(--stdim);
 }
-.stk input {
-  width: 90px;
-  accent-color: var(--accent);
+.stnum input,
+.strow select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--stl);
+  border-radius: 8px;
+  background: var(--st0);
+  color: var(--stfg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
 }
-.stbot {
+.stnum input {
+  width: 84px;
+}
+.stfield {
+  justify-self: start;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--stl);
+  border-radius: 8px;
+  background: var(--st0);
+  cursor: pointer;
+  text-align: left;
+}
+.stchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stchip {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--stl);
+  border-radius: 6px;
+  background: var(--st0);
+  cursor: pointer;
+}
+.stchip[aria-pressed="true"] {
+  background: var(--stacc);
+  color: var(--st0) !important;
+}
+.stshbtns {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--line);
-}
-.stmv {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: auto;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.stmv input {
-  width: 100px;
-  accent-color: var(--accent);
-}
-.npstudio {
-  all: unset;
-  cursor: pointer;
-  margin: 6px auto 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
-  font: 600 12.5px var(--body);
-}
-.sth {
-  overflow: hidden;
-}
-.stnm {
-  width: 0 !important;
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-}
-.sth .mxb {
-  flex: none;
-  width: 26px;
-  height: 26px;
-}
-.stclip.on {
-  z-index: 2;
-}
-.stclip + .stclip {
-  opacity: 0.96;
-}
-.stwrap {
-  display: flex !important;
-  flex-direction: column;
-}
-.starea {
-  flex: 1 1 auto;
-  align-content: start;
-}
-@media (max-width: 640px) {
-  .sthr {
-    flex-wrap: wrap;
-  }
-  .stnm {
-    flex: 1 1 100% !important;
-    width: auto !important;
-  }
-  .sth {
-    height: 110px;
-  }
-  .stlane {
-    height: 110px;
-  }
-  .stclip {
-    height: 90px;
-  }
-  .sttools {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  .sttools > * {
-    flex: none;
-  }
-  .stk input {
-    width: 70px;
-  }
-  .sttop {
-    gap: 6px 12px;
-  }
-}
-.studiodlg.drop .starea {
-  outline: 2px dashed var(--accent);
-  outline-offset: -6px;
-}
-.stlanes {
-  margin-left: 16px;
-}
-.stlane {
-  background-position-x: var(--goff, 0);
-}
-.sttr {
-  flex-wrap: wrap;
-}
-.stb.big {
-  min-width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  color: var(--fg);
-}
-.stb.big:active {
-  background: var(--panel2);
-}
-.sttime {
-  display: grid;
-  line-height: 1.1;
-  min-width: 70px;
-}
-.sttime b {
-  font: 650 17px var(--body);
-  font-variant-numeric: tabular-nums;
-}
-.sttime span {
-  font: 500 12px var(--body);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.stov {
-  position: relative;
-  height: 44px;
-  margin: 8px 16px 0;
-  border-radius: 10px;
-  background: var(--panel2);
-  overflow: hidden;
-  cursor: pointer;
-  touch-action: none;
-  color: color-mix(in srgb, var(--fg) 45%, transparent);
-}
-.stov canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.stovw {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent);
-  pointer-events: none;
-}
-.stovh {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--accent);
-  pointer-events: none;
-}
-.struler {
-  cursor: ew-resize;
-  touch-action: none;
-}
-.stclip {
-  touch-action: pan-x;
-}
-.stclip.on {
-  touch-action: none;
-}
-@media (pointer: coarse) {
-  .stedge {
-    width: 22px;
-  }
-  .stclip.on .stedge {
-    background: rgb(255 255 255/0.12);
-  }
-  .stclip.on .stedge::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 3px;
-    height: 22px;
-    margin: -11px 0 0 -1.5px;
-    border-radius: 2px;
-    background: var(--fg);
-  }
-}
-@media (max-width: 640px) {
-  .sttr {
-    order: -1;
-    width: 100%;
-    justify-content: space-between;
-  }
-  .stname {
-    order: -2;
-  }
-  .stov {
-    margin: 6px 10px 0;
-  }
-}
-.btn svg {
-  vertical-align: -3px;
-}
-.btn svg + span {
-  margin-left: 6px;
-}
-.npstudio svg {
-  width: 15px;
-  height: 15px;
-}
-@media (max-width: 640px) {
-  .sttr {
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-  .stb.big {
-    min-width: 34px;
-    height: 38px;
-  }
-  .sttr .stb:not(.big) {
-    min-width: 30px;
-  }
-  .sttime {
-    min-width: 58px;
-    margin: 0 4px;
-  }
-}
-/* fades: a shaded curve with a small handle; edges trim */
-.stf {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  pointer-events: none;
-  background: none !important;
-  overflow: visible;
-}
-.stf.in {
-  left: 0;
-  background: linear-gradient(to top right, transparent 49.5%, rgb(0 0 0/0.42) 50.5%) !important;
-}
-.stf.out {
-  right: 0;
-  background: linear-gradient(to top left, transparent 49.5%, rgb(0 0 0/0.42) 50.5%) !important;
-}
-.stf::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--fg);
-  opacity: 0;
-  box-shadow: 0 0 0 1.5px rgb(0 0 0/0.4);
-}
-.stf.in::after {
-  right: -4px;
-}
-.stf.out::after {
-  left: -4px;
-}
-.stclip.on .stf::after,
-.stclip:hover .stf::after {
-  opacity: 0.9;
-}
-@media (pointer: coarse) {
-  .stf::after {
-    width: 11px;
-    height: 11px;
-    top: 1px;
-  }
-  .stf.in::after {
-    right: -6px;
-  }
-  .stf.out::after {
-    left: -6px;
-  }
-}
-.stedge {
-  top: 22% !important;
-  bottom: 22% !important;
-  width: 7px !important;
-  border-radius: 3px;
-  cursor: ew-resize;
-  pointer-events: none;
-}
-.stclip.on .stedge,
-.stclip:hover .stedge {
-  background: rgb(255 255 255/0.22);
-}
-@media (pointer: coarse) {
-  .stedge {
-    width: 10px !important;
-  }
-  .stclip.on .stedge::after {
-    display: none;
-  }
-}
-.stclip,
-.stclip.on {
-  touch-action: pan-x !important;
-}
-.stclip.drag {
-  box-shadow:
-    inset 0 0 0 2px var(--accent),
-    0 10px 24px -8px rgb(0 0 0/0.6) !important;
-  z-index: 4;
-  opacity: 0.95;
+  margin-top: 12px;
 }
 .sttip {
   position: fixed;
-  z-index: 70;
-  padding: 5px 9px;
-  border-radius: 8px;
-  background: var(--fg);
-  color: var(--bg);
-  font: 600 12px var(--body);
+  z-index: 30;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #000;
+  color: #fff;
+  font: 600 12px -apple-system, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
-  white-space: nowrap;
-}
-.sttip[hidden] {
-  display: none;
-}
-
-.stplay svg {
-  display: block;
-}
-.strec {
-  all: unset;
-  cursor: pointer;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, #ff5a6e 70%, transparent);
-}
-.strec i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ff5a6e;
-  transition:
-    border-radius 0.15s,
-    transform 0.15s;
-}
-.strec[aria-pressed="true"] i {
-  border-radius: 3px;
-  animation: recp 1s ease-in-out infinite;
-}
-@keyframes recp {
-  50% {
-    opacity: 0.45;
-  }
 }
 .studiodlg.recording .sthead {
-  background: #ff5a6e;
+  background: var(--strec);
 }
-.studiodlg.recording .sttop {
-  box-shadow: inset 0 -2px 0 #ff5a6e;
+.studiodlg.recording .sthdr {
+  box-shadow: inset 0 -2px 0 var(--strec);
 }
-.mxb.rec {
-  color: #ff5a6e;
-}
-.mxb.rec[aria-pressed="true"] {
-  background: #ff5a6e !important;
-  color: #fff !important;
-}
-.stkey {
-  all: unset;
-  cursor: pointer;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--panel2);
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.stkey b {
-  color: var(--fg);
-  font-weight: 600;
-}
-.sttn {
-  color: var(--accent);
-  font-size: 13px;
-  margin-left: 2px;
-}
-.sttune .chip {
-  font-size: 11px !important;
-  padding: 2px 8px !important;
-}
-.sttune > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-@media (max-width: 640px) {
-  .strec {
-    width: 34px;
-    height: 34px;
+
+/* computer / tablet: one control bar, wider headers with a volume fader, sheets as a right-hand panel */
+@media (min-width: 900px) {
+  .studiodlg {
+    --hw: 212px;
+    --rh: 84px;
+  }
+  .sthdr {
+    grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1fr);
+    grid-template-areas: "ttl ctl act";
+    align-items: center;
+  }
+  .stact {
+    justify-content: flex-end;
+  }
+  .stctl {
+    justify-content: center;
+  }
+  .stlcd {
+    flex: 0 0 240px;
+  }
+  #stbk,
+  #stfw {
+    display: grid;
+  }
+  .stdesk {
+    display: grid !important;
+  }
+  .sth {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+  }
+  .sth .sthn {
+    grid-column: 1 / -1;
+  }
+  .sth .stvol {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  .sthb {
+    grid-row: 2;
+  }
+  .sth {
+    grid-template-rows: auto auto auto;
+  }
+  .stsheet {
+    left: auto;
+    right: 12px;
+    top: 64px;
+    bottom: auto;
+    width: 360px;
+    max-height: calc(100% - 140px);
+    border: 1px solid var(--stl);
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+  }
+  .sttools {
+    grid-template-columns: auto 1fr minmax(300px, 420px);
+    align-items: center;
   }
 }
+@media (pointer: coarse) {
+  .stedge {
+    width: 18px;
+  }
+  .stclip.on .stf.in::after,
+  .stclip.on .stf.out::after {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stsheet {
+    animation: none;
+  }
+  .stic,
+  .stbtn {
+    transition: none;
+  }
+}
+
 
 .monpanel {
   margin: 8px 16px 0;
