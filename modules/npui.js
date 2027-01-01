@@ -107,12 +107,6 @@
     return w;
   }
   function row(cls, ...kids){ const r = document.createElement('div'); r.className = 'r' + (cls ? ' ' + cls : ''); for (const k of kids) if (k) r.append(k); return r; }
-  function switchRow(text, sub, input){
-    if (!input) return null;
-    const l = document.createElement('label'); l.className = 'r';
-    const s = document.createElement('span'); s.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
-    input.classList.add('mvsw'); input.setAttribute('role', 'switch'); l.append(s, input); return l;
-  }
   const textSpan = (t, sub) => { const s = document.createElement('span'); s.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); return s; };
 
   function rebuildSettings(){

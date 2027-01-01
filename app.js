@@ -5388,7 +5388,6 @@ if (ROLES[h]) {
 }
 const open = new Set();
 const stab = new Map();
-let flash = null;
 let listOrder = [];
 function drawTabs() {
   const e = {
@@ -9647,36 +9646,6 @@ function suggestAlbums() {
 })();
 const topOf = (e) =>
   [...e.reduce((e, t) => e.set(t, (e.get(t) || 0) + 1), new Map())].sort((e, t) => t[1] - e[1])[0]?.[0] || "";
-function albumFits(e, t) {
-  const s = embOf(t.an);
-  if (s) {
-    return albumsDoc.albums
-      .filter((t) => !albumKeys(t).includes(e))
-      .map((e) => {
-        const t = albumKeys(e)
-          .map((e) => embOf(songs.get(e).an))
-          .filter(Boolean);
-        if (t.length < 2) {
-          return null;
-        }
-        let a = 0;
-        for (const e of t) {
-          let t = 0;
-          for (let a = 0; a < e.length; a++) {
-            t += e[a] * s[a];
-          }
-          a += t;
-        }
-        return [e, a / t.length];
-      })
-      .filter((e) => e && e[1] > 0.72)
-      .sort((e, t) => t[1] - e[1])
-      .slice(0, 2)
-      .map((e) => e[0]);
-  } else {
-    return [];
-  }
-}
 const durOf = (e) =>
   e.reduce((e, t) => {
     const s = songs.get(t);
@@ -10607,16 +10576,6 @@ function openCk() {
   ckRender();
   $("cmdk").showModal();
   $("cmdkq").focus();
-}
-function toggleTheme() {
-  const e = document.documentElement;
-  const t = matchMedia("(prefers-color-scheme: dark)").matches;
-  const s = e.dataset.theme || (t ? "dark" : "light");
-  e.dataset.theme = s === "dark" ? "light" : "dark";
-  try {
-    localStorage.setItem("theme", e.dataset.theme);
-  } catch (e) {}
-  vizOn = false;
 }
 $("cmdkq").addEventListener("input", () => {
   ckSel = 0;
@@ -11931,96 +11890,6 @@ async function pollStems() {
 const STEMS = ["vocals", "drums", "bass", "other"];
 const STEM_ICON = {};
 const stemOf = (e) => (String(e).match(/\[(vocals|drums|bass|other)\]/i) || [])[1]?.toLowerCase() || "";
-function stemsCard(e, t) {
-  if (CLIENTS || PROF) {
-    return stemsCardOld(e, t);
-  }
-  const s = stemReq.get(e) || [];
-  const a = s
-    .slice()
-    .reverse()
-    .find((e) => e.state === "done" && e.base && stemFiles.get(e.base));
-  const n = s
-    .slice()
-    .reverse()
-    .find((e) => e.state !== "done" && e.state !== "error");
-  const o =
-    !a &&
-    !n &&
-    s
-      .slice()
-      .reverse()
-      .find((e) => e.state === "error");
-  const i = (() => {
-    let s = null;
-    try {
-      s = mainVersion(e, t);
-    } catch (e) {}
-    if (s && (s.src === "V" || s.src === "L" || (s.src === "G" && window.MV?.uploadToVault))) {
-      return s;
-    } else {
-      return t.versions.find((e) => e.src === "V" && AUDIO.test(e.name));
-    }
-  })();
-  const r = i
-    ? `<button class="btn${a ? "" : " primary"}" type="button" data-splitk="${esc(e)}" data-splitv="${esc(i.id || i.name)}">${a ? "Split again" : "Split into stems"}</button>`
-    : "";
-  if (a) {
-    const t = stemFiles.get(a.base);
-    return `<div class="stems2"><div class="s2h"><div><b>Stems</b><span class="note">${esc(a.file)}</span></div><button class="btn primary" type="button" data-mixk="${esc(e)}">${IC_STUDIO}<span>Open mixer</span></button></div>\n      <div class="s2row">${t
-      .map((e) => {
-        const t = {
-          src: "V",
-          id: e.id,
-          name: e.title,
-          date: (e.modifiedTime || "").slice(0, 16),
-          view: e.viewUrl,
-          size: e.fileSize,
-        };
-        stemV.set(e.id, t);
-        const s = stemOf(e.title);
-        const [a, n, o] = STEM_LOOK[s] || ["♪", s, "#999"];
-        return `<div class="s2" style="--sc:${o}"><span class="s2i">${a}</span><b>${esc(n)}</b><span class="s2a">${ib("play", "Play " + n + " only", `data-sact="play" data-sid="${esc(e.id)}"`)}${ib("dl", "Download " + n, `data-sact="dl" data-sid="${esc(e.id)}"`)}${ib("send", picked.has(e.id) ? "In send" : "Add " + n + " to send", `data-sact="pick" data-sid="${esc(e.id)}"`)}</span></div>`;
-      })
-      .join(
-        "",
-      )}</div>\n      <p class="note">Play one stem on its own, or open the mixer to hear them together with your own levels, EQ and effects.</p></div>`;
-  }
-  return `<div class="stems2"><div class="s2h"><div><b>Stems</b><span class="note">${n ? `<span class="spin"></span> ${esc(n.message || "Splitting on " + macName() + "…")}` : o ? "⚠ " + esc(o.message || "The last split failed.") : `Split this song into vocals, drums, bass and music on ${esc(macName())}, then mix them here.`}</span></div>${n ? "" : r}</div></div>`;
-}
-function stemsCardOld(e, t) {
-  const s = stemReq.get(e) || [];
-  if (s.length) {
-    return `<div class="stems"><span class="bk">Stems</span>${s
-      .slice()
-      .reverse()
-      .map((e) => {
-        const t = e.base && stemFiles.get(e.base);
-        if (e.state === "done" && t) {
-          return `<div class="srow"><div class="note">${esc(e.file)}</div><div class="sgrid">${t
-            .map((e) => {
-              const t = {
-                src: "V",
-                id: e.id,
-                name: e.title,
-                date: (e.modifiedTime || "").slice(0, 16),
-                view: e.viewUrl,
-                size: e.fileSize,
-              };
-              stemV.set(e.id, t);
-              const s = stemOf(e.title);
-              return `<div class="stem"><b>${STEM_ICON[s] || ""} ${esc(s)}</b><button class="btn" type="button" data-sact="play" data-sid="${esc(e.id)}">Play</button><button class="btn" type="button" data-sact="dl" data-sid="${esc(e.id)}">Download</button><button class="btn" type="button" data-sact="pick" data-sid="${esc(e.id)}">${picked.has(e.id) ? "✓ In send" : "Add to send"}</button><button class="btn" type="button" data-sact="link" data-sid="${esc(e.id)}">Copy link</button></div>`;
-            })
-            .join("")}</div></div>`;
-        } else {
-          return `<div class="srow"><div class="note">${esc(e.file)} · ${e.state === "error" ? "⚠ " : e.state === "running" ? '<span class="spin"></span> ' : ""}${esc(e.state === "done" ? "Finishing upload to Drive…" : e.message || e.state)}</div></div>`;
-        }
-      })
-      .join("")}</div>`;
-  } else {
-    return "";
-  }
-}
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-mixk]");
   if (t) {
@@ -19326,17 +19195,6 @@ function stRulerMarks() {
       .map((k) => `<button type="button" class="stmk" data-mk="${k.id}" style="left:${k.t * a}px" title="${esc(k.name)}: tap for options, drag to move">${esc(k.name)}</button>`)
       .join("");
   }
-}
-function stSyncRows() {}
-function studioCard(e, t) {
-  if (!t.versions.some(playable)) {
-    return "";
-  }
-  let s = false;
-  try {
-    s = !!localStorage.getItem(stKey(e));
-  } catch (e) {}
-  return `<div class="stems2 stcard"><div class="s2h"><div><b>Studio</b><span class="note">${s ? "Your project is saved. Pick up where you left off." : "Change the speed, add EQ, reverb and echo, chop the beat, drop samples on top, then save it as a new version."}</span></div><button class="btn primary" type="button" data-studiok="${esc(e)}">${IC_STUDIO}<span>${s ? "Open Studio" : "Open in Studio"}</span></button></div></div>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-studiok]");
