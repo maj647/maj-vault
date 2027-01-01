@@ -405,7 +405,6 @@
    (an empty name = their usual folder, worked out from the files you've sent them) */
 (() => {
   const g = n => { try { return (0, eval)(n); } catch (_) { return undefined; } };
-  const DEFAULTS = {'oneyoungtz@gmail.com': ''};
-  window.mvSenders = () => { const a = g('artistsDoc') || {}, out = {...DEFAULTS, ...(a.senders || {})}; for (const k of Object.keys(out)) if (out[k] === null) delete out[k]; return out; };
+  window.mvSenders = () => { const a = g('artistsDoc') || {}, out = {...(a.senders || {})}; for (const k of Object.keys(out)) if (out[k] === null) delete out[k]; return out; };
   window.mvSetSender = (email, name) => { const a = g('artistsDoc'); if (!a) return; a.senders = {...(a.senders || {}), [String(email).toLowerCase()]: name}; g('saveArtists')?.(name === null ? 'Stopped auto-filing ' + email : `Everything ${email} emails you now goes in ${name || 'their'} folder`); };
 })();
